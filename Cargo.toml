@@ -13,6 +13,10 @@ members = [
     "crates/r10_ffi_strangler_unsafe",
     "crates/r11_security_boundaries",
     "crates/r12_profiling_rewrite_capstone",
+    "crates/r13_arena_graph_handles",
+    "crates/r14_send_sync_atomics",
+    "crates/r15_agentic_type_rails",
+    "crates/r16_deterministic_simulation",
 ]
 
 [workspace.package]

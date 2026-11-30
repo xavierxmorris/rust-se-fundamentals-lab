@@ -33,6 +33,10 @@ MODULES: tuple[str, ...] = (
     "r10_ffi_strangler_unsafe",
     "r11_security_boundaries",
     "r12_profiling_rewrite_capstone",
+    "r13_arena_graph_handles",
+    "r14_send_sync_atomics",
+    "r15_agentic_type_rails",
+    "r16_deterministic_simulation",
 )
 
 MUTANT_IDS: tuple[str, ...] = ("m1", "m2", "m3", "m4")
@@ -440,7 +444,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate Rust & SE Fundamentals Lab modules.")
     parser.add_argument("target", nargs="?", default="all", help="Module id (e.g. r01, r01_ownership_borrowing, or all)")
     parser.add_argument("--use-solutions", action="store_true", help="Overlay reference solutions in isolated stage")
-    parser.add_argument("--list", action="store_true", help="List all 12 modules")
+    parser.add_argument("--list", action="store_true", help="List all 16 modules")
     args = parser.parse_args()
 
     if args.list:

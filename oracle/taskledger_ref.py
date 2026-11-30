@@ -328,6 +328,386 @@ def op_audit_ledger_cli(req: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def op_plan_dag_waves(req: dict[str, Any]) -> dict[str, Any]:
+    jobs = req.get("jobs", [])
+    removed_raw = req.get("removed_jobs", [])
+
+    seen_ids: set[str] = set()
+    job_deps_raw: dict[str, list[Any]] = {}
+    for item in jobs:
+        raw_id = item.get("id", "")
+        if not isinstance(raw_id, str) or not raw_id.strip():
+            return {"ok": False, "error": "BlankTaskName"}
+        jid = raw_id.strip()
+        if jid in seen_ids:
+            return {"ok": False, "error": f"DuplicateTaskName:{jid}"}
+        seen_ids.add(jid)
+        job_deps_raw[jid] = list(item.get("deps", []))
+
+    removed_ids: set[str] = set()
+    for r in removed_raw:
+        if not isinstance(r, str) or not r.strip():
+            return {"ok": False, "error": "BlankTaskName"}
+        rid = r.strip()
+        if rid not in seen_ids:
+            return {"ok": False, "error": f"UnknownTask:{rid}"}
+        removed_ids.add(rid)
+
+    active_jobs = seen_ids - removed_ids
+    in_degree: dict[str, int] = {jid: 0 for jid in active_jobs}
+    dependents: dict[str, list[str]] = {jid: [] for jid in active_jobs}
+
+    for jid in sorted(active_jobs):
+        dedup_deps: set[str] = set()
+        for d_raw in job_deps_raw[jid]:
+            if not isinstance(d_raw, str) or not d_raw.strip():
+                return {"ok": False, "error": "BlankTaskName"}
+            dep = d_raw.strip()
+            if dep == jid:
+                return {"ok": False, "error": f"SelfDependency:{jid}"}
+            if dep not in active_jobs:
+                return {"ok": False, "error": f"MissingDependency:{jid}->{dep}"}
+            dedup_deps.add(dep)
+        for dep in sorted(dedup_deps):
+            dependents[dep].append(jid)
+            in_degree[jid] += 1
+
+    waves: list[list[str]] = []
+    current_wave = sorted(jid for jid, deg in in_degree.items() if deg == 0)
+    scheduled_count = 0
+
+    while current_wave:
+        waves.append(current_wave)
+        scheduled_count += len(current_wave)
+        next_wave: list[str] = []
+        for u in current_wave:
+            for v in dependents[u]:
+                in_degree[v] -= 1
+                if in_degree[v] == 0:
+                    next_wave.append(v)
+        current_wave = sorted(next_wave)
+
+    if scheduled_count < len(active_jobs):
+        involved = sorted(jid for jid, deg in in_degree.items() if deg > 0)
+        return {"ok": False, "error": f"CycleDetected:{','.join(involved)}"}
+
+    return {
+        "ok": True,
+        "wave_count": len(waves),
+        "scheduled_count": scheduled_count,
+        "waves": waves,
+    }
+
+
+def _parse_quota_cfg(cfg: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    epoch = int(cfg.get("epoch", 0))
+    global_cap = int(cfg.get("global_cap", 0))
+    default_tenant_cap = int(cfg.get("default_tenant_cap", 0))
+    if epoch < 1 or global_cap < 1 or default_tenant_cap < 1:
+        return None, "InvalidQuotaConfig"
+
+    overrides: dict[str, int] = {}
+    for k, v in cfg.get("tenant_overrides", {}).items():
+        if not isinstance(k, str) or not k.strip():
+            return None, "InvalidQuotaConfig"
+        tv = int(v)
+        if tv < 1:
+            return None, "InvalidQuotaConfig"
+        overrides[k.strip()] = tv
+
+    blocked: set[str] = set()
+    for b in cfg.get("blocked_tenants", []):
+        if not isinstance(b, str) or not b.strip():
+            return None, "InvalidQuotaConfig"
+        blocked.add(b.strip())
+
+    return (
+        {
+            "epoch": epoch,
+            "global_cap": global_cap,
+            "default_tenant_cap": default_tenant_cap,
+            "overrides": overrides,
+            "blocked": blocked,
+        },
+        None,
+    )
+
+
+def op_evaluate_quota_window(req: dict[str, Any]) -> dict[str, Any]:
+    cur_cfg, err = _parse_quota_cfg(req.get("initial_config", {}))
+    if err or cur_cfg is None:
+        return {"ok": False, "error": err or "InvalidQuotaConfig"}
+
+    active_reqs: dict[str, tuple[str, int]] = {}
+    tenant_in_flight: dict[str, int] = {}
+    global_in_flight = 0
+    peak_global_in_flight = 0
+    decisions: list[dict[str, Any]] = []
+
+    for ev in req.get("events", []):
+        kind = ev.get("kind")
+        if kind == "reserve":
+            raw_id = ev.get("req_id", "")
+            raw_ten = ev.get("tenant", "")
+            if (
+                not isinstance(raw_id, str)
+                or not raw_id.strip()
+                or not isinstance(raw_ten, str)
+                or not raw_ten.strip()
+            ):
+                return {"ok": False, "error": "BlankIdentifier"}
+            rid = raw_id.strip()
+            ten = raw_ten.strip()
+            credits = int(ev.get("credits", 0))
+            if credits < 1:
+                return {"ok": False, "error": "InvalidCredits"}
+            if rid in active_reqs:
+                return {"ok": False, "error": f"DuplicateRequestId:{rid}"}
+
+            ep = cur_cfg["epoch"]
+            if ten in cur_cfg["blocked"]:
+                decisions.append({"req_id": rid, "epoch": ep, "outcome": "RejectedBlocked"})
+            else:
+                t_cap = cur_cfg["overrides"].get(ten, cur_cfg["default_tenant_cap"])
+                t_cur = tenant_in_flight.get(ten, 0)
+                if t_cur + credits > t_cap:
+                    decisions.append({"req_id": rid, "epoch": ep, "outcome": "RejectedTenantCap"})
+                elif global_in_flight + credits > cur_cfg["global_cap"]:
+                    decisions.append({"req_id": rid, "epoch": ep, "outcome": "RejectedGlobalCap"})
+                else:
+                    active_reqs[rid] = (ten, credits)
+                    tenant_in_flight[ten] = t_cur + credits
+                    global_in_flight += credits
+                    if global_in_flight > peak_global_in_flight:
+                        peak_global_in_flight = global_in_flight
+                    decisions.append({"req_id": rid, "epoch": ep, "outcome": "Accepted"})
+        elif kind == "release":
+            raw_id = ev.get("req_id", "")
+            if not isinstance(raw_id, str) or not raw_id.strip():
+                return {"ok": False, "error": "BlankIdentifier"}
+            rid = raw_id.strip()
+            ep = cur_cfg["epoch"]
+            if rid in active_reqs:
+                ten, cred = active_reqs.pop(rid)
+                rem = tenant_in_flight[ten] - cred
+                if rem == 0:
+                    del tenant_in_flight[ten]
+                else:
+                    tenant_in_flight[ten] = rem
+                global_in_flight -= cred
+                decisions.append({"req_id": rid, "epoch": ep, "outcome": "Released"})
+            else:
+                decisions.append({"req_id": rid, "epoch": ep, "outcome": "UnknownReleaseIgnored"})
+        elif kind == "reload_config":
+            next_cfg, r_err = _parse_quota_cfg(ev.get("config", {}))
+            if r_err or next_cfg is None:
+                return {"ok": False, "error": r_err or "InvalidQuotaConfig"}
+            if next_cfg["epoch"] <= cur_cfg["epoch"]:
+                return {"ok": False, "error": "StaleConfigEpoch"}
+            cur_cfg = next_cfg
+        else:
+            return {"ok": False, "error": f"UnknownEvent:{kind}"}
+
+    return {
+        "ok": True,
+        "active_epoch": cur_cfg["epoch"],
+        "global_in_flight": global_in_flight,
+        "peak_global_in_flight": peak_global_in_flight,
+        "tenant_in_flight": dict(sorted(tenant_in_flight.items())),
+        "decisions": decisions,
+    }
+
+
+def op_authorize_and_dispatch(req: dict[str, Any]) -> dict[str, Any]:
+    pol = req.get("policy", {})
+    enforce_mfa = bool(pol.get("enforce_mfa_for_admin", True))
+    max_debit = int(pol.get("max_debit_credits", 0))
+    if max_debit < 1:
+        return {"ok": False, "error": "InvalidPolicyMaxDebit"}
+
+    revoked: set[str] = set()
+    for actor in pol.get("revoked_actors", []):
+        if not isinstance(actor, str) or not actor.strip():
+            return {"ok": False, "error": "BlankIdentifier"}
+        revoked.add(actor.strip())
+
+    valid_scopes = {"Read", "Write", "Admin"}
+    action_scope_map = {
+        "ReadLedger": "Read",
+        "WriteTask": "Write",
+        "PurgeTenant": "Admin",
+    }
+
+    executed_ids: set[str] = set()
+    total_debited_credits = 0
+    committed_count = 0
+    denied_count = 0
+    compliance_digests: list[str] = []
+    outcomes: list[dict[str, Any]] = []
+
+    for item in req.get("requests", []):
+        fields: dict[str, str] = {}
+        for k in ("command_id", "actor_id", "actor_tenant", "target_tenant"):
+            raw = item.get(k, "")
+            if not isinstance(raw, str) or not raw.strip():
+                return {"ok": False, "error": "BlankIdentifier"}
+            fields[k] = raw.strip()
+
+        cid = fields["command_id"]
+        actor_id = fields["actor_id"]
+        actor_tenant = fields["actor_tenant"]
+        target_tenant = fields["target_tenant"]
+
+        raw_action = item.get("action", "")
+        action = raw_action.strip() if isinstance(raw_action, str) else ""
+        if action not in action_scope_map:
+            return {"ok": False, "error": f"UnknownAction:{action}"}
+        req_scope = action_scope_map[action]
+
+        granted_scopes: set[str] = set()
+        for s in item.get("scopes", []):
+            sc = s.strip() if isinstance(s, str) else ""
+            if sc not in valid_scopes:
+                return {"ok": False, "error": f"UnknownScope:{sc}"}
+            granted_scopes.add(sc)
+
+        debit = int(item.get("debit_credits", 0))
+        if debit < 0:
+            return {"ok": False, "error": "NegativeDebit"}
+        if action == "ReadLedger" and debit != 0:
+            return {"ok": False, "error": "InvalidReadDebit"}
+
+        mfa_verified = bool(item.get("mfa_verified", False))
+        cross_auditor = bool(item.get("cross_tenant_auditor", False))
+
+        denial: str | None = None
+        if actor_id in revoked:
+            denial = "Denied:RevokedActor"
+        elif actor_tenant != target_tenant and not (cross_auditor and req_scope == "Read"):
+            denial = "Denied:CrossTenantDenied"
+        elif req_scope not in granted_scopes:
+            denial = "Denied:InsufficientScope"
+        elif req_scope == "Admin" and enforce_mfa and not mfa_verified:
+            denial = "Denied:MfaRequired"
+        elif debit > max_debit:
+            denial = "Denied:CreditLimitExceeded"
+        elif cid in executed_ids:
+            denial = "Denied:ReplayDetected"
+
+        if denial is not None:
+            denied_count += 1
+            outcomes.append({"command_id": cid, "status": denial, "receipt_digest": None})
+        else:
+            executed_ids.add(cid)
+            committed_count += 1
+            total_debited_credits += debit
+            digest_bytes = (
+                f"{cid}|{actor_id}|{actor_tenant}->{target_tenant}|{action}|{debit}".encode("utf-8")
+            )
+            digest = fnv1a_64_hex(digest_bytes)
+            compliance_digests.append(digest)
+            outcomes.append({"command_id": cid, "status": "Committed", "receipt_digest": digest})
+
+    return {
+        "ok": True,
+        "committed_count": committed_count,
+        "denied_count": denied_count,
+        "total_debited_credits": total_debited_credits,
+        "compliance_digests": compliance_digests,
+        "outcomes": outcomes,
+    }
+
+
+def op_simulate_settlement_cluster(req: dict[str, Any]) -> dict[str, Any]:
+    transfers = req.get("transfers", [])
+    tx_credits: dict[str, int] = {}
+    tx_max_retries: dict[str, int] = {}
+
+    for t in transfers:
+        raw_tx = t.get("tx_id", "")
+        if not isinstance(raw_tx, str) or not raw_tx.strip():
+            return {"ok": False, "error": "BlankTxId"}
+        tid = raw_tx.strip()
+        if tid in tx_credits:
+            return {"ok": False, "error": f"DuplicateTxId:{tid}"}
+        cred = int(t.get("credits", 0))
+        max_r = int(t.get("max_retries", 0))
+        if cred < 1 or max_r < 0:
+            return {"ok": False, "error": "InvalidTransferSpec"}
+        tx_credits[tid] = cred
+        tx_max_retries[tid] = max_r
+
+    total_minted = sum(tx_credits.values())
+    in_flight_escrow = total_minted
+    settled = 0
+    refunded = 0
+    journal_committed_credits = 0
+    duplicate_acks_ignored = 0
+
+    coord_state: dict[str, str] = {tid: "Escrowed" for tid in tx_credits}
+    retries_used: dict[str, int] = {tid: 0 for tid in tx_credits}
+    abort_requested: dict[str, bool] = {tid: False for tid in tx_credits}
+    journal_state: dict[str, str] = {tid: "Pending" for tid in tx_credits}
+    pending_acks: dict[str, list[str]] = {tid: [] for tid in tx_credits}
+
+    for ev in req.get("network_script", []):
+        step = ev.get("step")
+        raw_tid = ev.get("tx_id", "")
+        tid = raw_tid.strip() if isinstance(raw_tid, str) else ""
+        if tid not in tx_credits:
+            return {"ok": False, "error": f"UnknownTxId:{tid}"}
+
+        if step == "deliver_exec":
+            crash = bool(ev.get("crash_before_ack", False))
+            if journal_state[tid] == "Aborted":
+                continue
+            if journal_state[tid] == "Pending":
+                journal_state[tid] = "Committed"
+                journal_committed_credits += tx_credits[tid]
+            if not crash:
+                pending_acks[tid].append("CommitAck")
+        elif step == "timeout_tick":
+            if coord_state[tid] == "Escrowed":
+                retries_used[tid] += 1
+                if retries_used[tid] > tx_max_retries[tid]:
+                    abort_requested[tid] = True
+        elif step == "deliver_abort":
+            if journal_state[tid] == "Committed":
+                pending_acks[tid].append("CommitAck")
+            else:
+                journal_state[tid] = "Aborted"
+                pending_acks[tid].append("AbortAck")
+        elif step == "deliver_ack":
+            dup = bool(ev.get("duplicate", False))
+            if not pending_acks[tid]:
+                continue
+            ack = pending_acks[tid][0] if dup else pending_acks[tid].pop(0)
+            if coord_state[tid] != "Escrowed":
+                duplicate_acks_ignored += 1
+            elif ack == "CommitAck":
+                coord_state[tid] = "Settled"
+                settled += tx_credits[tid]
+                in_flight_escrow -= tx_credits[tid]
+            elif ack == "AbortAck":
+                coord_state[tid] = "Refunded"
+                refunded += tx_credits[tid]
+                in_flight_escrow -= tx_credits[tid]
+        else:
+            return {"ok": False, "error": f"UnknownStep:{step}"}
+
+    return {
+        "ok": True,
+        "total_minted": total_minted,
+        "settled": settled,
+        "in_flight_escrow": in_flight_escrow,
+        "refunded": refunded,
+        "journal_committed_credits": journal_committed_credits,
+        "duplicate_acks_ignored": duplicate_acks_ignored,
+        "conserved": total_minted == (settled + in_flight_escrow + refunded),
+        "tx_states": dict(sorted(coord_state.items())),
+    }
+
+
 OPERATIONS = {
     "canonicalize_spec": op_canonicalize_spec,
     "transition_ledger": op_transition_ledger,
@@ -336,6 +716,10 @@ OPERATIONS = {
     "replay_wal": op_replay_wal,
     "sanitize_request": op_sanitize_request,
     "audit_ledger_cli": op_audit_ledger_cli,
+    "plan_dag_waves": op_plan_dag_waves,
+    "evaluate_quota_window": op_evaluate_quota_window,
+    "authorize_and_dispatch": op_authorize_and_dispatch,
+    "simulate_settlement_cluster": op_simulate_settlement_cluster,
 }
 
 
@@ -493,6 +877,173 @@ def build_golden_vectors() -> dict[str, Any]:
                             "credits": 6,
                             "priority": 8,
                         },
+                    ],
+                }
+            }
+        ],
+        "plan_dag_waves": [
+            {
+                "input": {
+                    "jobs": [
+                        {"id": " ingest ", "deps": []},
+                        {"id": "embed", "deps": ["ingest", "ingest"]},
+                        {"id": "index", "deps": ["ingest"]},
+                        {"id": "publish", "deps": ["index", "embed"]},
+                        {"id": "cancelled-job", "deps": []},
+                    ],
+                    "removed_jobs": ["cancelled-job"],
+                }
+            },
+            {
+                "input": {
+                    "jobs": [
+                        {"id": "root", "deps": []},
+                        {"id": "alpha", "deps": ["root", "beta"]},
+                        {"id": "beta", "deps": ["alpha"]},
+                    ],
+                    "removed_jobs": [],
+                }
+            },
+        ],
+        "evaluate_quota_window": [
+            {
+                "input": {
+                    "initial_config": {
+                        "epoch": 1,
+                        "global_cap": 50,
+                        "default_tenant_cap": 30,
+                        "tenant_overrides": {"vip": 45},
+                        "blocked_tenants": ["suspended"],
+                    },
+                    "events": [
+                        {"kind": "reserve", "req_id": "r1", "tenant": "acme", "credits": 20},
+                        {"kind": "reserve", "req_id": "r2", "tenant": "acme", "credits": 15},
+                        {"kind": "reserve", "req_id": "r3", "tenant": "suspended", "credits": 5},
+                        {
+                            "kind": "reload_config",
+                            "config": {
+                                "epoch": 2,
+                                "global_cap": 50,
+                                "default_tenant_cap": 40,
+                                "tenant_overrides": {"vip": 45},
+                                "blocked_tenants": ["suspended"],
+                            },
+                        },
+                        {"kind": "reserve", "req_id": "r4", "tenant": "acme", "credits": 15},
+                        {"kind": "reserve", "req_id": "r5", "tenant": "vip", "credits": 20},
+                        {"kind": "release", "req_id": "r1"},
+                        {"kind": "reserve", "req_id": "r6", "tenant": "vip", "credits": 20},
+                    ],
+                }
+            }
+        ],
+        "authorize_and_dispatch": [
+            {
+                "input": {
+                    "policy": {
+                        "enforce_mfa_for_admin": True,
+                        "max_debit_credits": 250,
+                        "revoked_actors": ["bot-revoked"],
+                    },
+                    "requests": [
+                        {
+                            "command_id": "c-1",
+                            "actor_id": "worker-1",
+                            "actor_tenant": "acme",
+                            "target_tenant": "acme",
+                            "scopes": ["Read", "Write"],
+                            "mfa_verified": False,
+                            "cross_tenant_auditor": False,
+                            "action": "WriteTask",
+                            "debit_credits": 80,
+                        },
+                        {
+                            "command_id": "c-1",
+                            "actor_id": "worker-1",
+                            "actor_tenant": "acme",
+                            "target_tenant": "acme",
+                            "scopes": ["Read", "Write"],
+                            "mfa_verified": False,
+                            "cross_tenant_auditor": False,
+                            "action": "WriteTask",
+                            "debit_credits": 80,
+                        },
+                        {
+                            "command_id": "c-2",
+                            "actor_id": "worker-1",
+                            "actor_tenant": "acme",
+                            "target_tenant": "other",
+                            "scopes": ["Read", "Write"],
+                            "mfa_verified": False,
+                            "cross_tenant_auditor": False,
+                            "action": "WriteTask",
+                            "debit_credits": 10,
+                        },
+                        {
+                            "command_id": "c-3",
+                            "actor_id": "auditor-1",
+                            "actor_tenant": "secops",
+                            "target_tenant": "acme",
+                            "scopes": ["Read"],
+                            "mfa_verified": True,
+                            "cross_tenant_auditor": True,
+                            "action": "ReadLedger",
+                            "debit_credits": 0,
+                        },
+                        {
+                            "command_id": "c-4",
+                            "actor_id": "admin-1",
+                            "actor_tenant": "acme",
+                            "target_tenant": "acme",
+                            "scopes": ["Admin"],
+                            "mfa_verified": False,
+                            "cross_tenant_auditor": False,
+                            "action": "PurgeTenant",
+                            "debit_credits": 50,
+                        },
+                        {
+                            "command_id": "c-5",
+                            "actor_id": "admin-1",
+                            "actor_tenant": "acme",
+                            "target_tenant": "acme",
+                            "scopes": ["Admin"],
+                            "mfa_verified": True,
+                            "cross_tenant_auditor": False,
+                            "action": "PurgeTenant",
+                            "debit_credits": 50,
+                        },
+                    ],
+                }
+            }
+        ],
+        "simulate_settlement_cluster": [
+            {
+                "input": {
+                    "transfers": [
+                        {"tx_id": "tx-commit-after-crash", "credits": 40, "max_retries": 1},
+                        {"tx_id": "tx-abort-late-exec", "credits": 25, "max_retries": 1},
+                    ],
+                    "network_script": [
+                        {
+                            "step": "deliver_exec",
+                            "tx_id": "tx-commit-after-crash",
+                            "crash_before_ack": True,
+                        },
+                        {"step": "timeout_tick", "tx_id": "tx-commit-after-crash"},
+                        {"step": "timeout_tick", "tx_id": "tx-commit-after-crash"},
+                        {"step": "deliver_abort", "tx_id": "tx-commit-after-crash"},
+                        {"step": "deliver_ack", "tx_id": "tx-commit-after-crash", "duplicate": True},
+                        {"step": "deliver_ack", "tx_id": "tx-commit-after-crash", "duplicate": False},
+                        {"step": "timeout_tick", "tx_id": "tx-abort-late-exec"},
+                        {"step": "timeout_tick", "tx_id": "tx-abort-late-exec"},
+                        {"step": "deliver_abort", "tx_id": "tx-abort-late-exec"},
+                        {"step": "deliver_ack", "tx_id": "tx-abort-late-exec", "duplicate": False},
+                        {
+                            "step": "deliver_exec",
+                            "tx_id": "tx-abort-late-exec",
+                            "crash_before_ack": False,
+                        },
+                        {"step": "deliver_ack", "tx_id": "tx-abort-late-exec", "duplicate": False},
                     ],
                 }
             }

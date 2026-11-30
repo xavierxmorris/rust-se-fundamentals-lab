@@ -4,8 +4,8 @@
 Proves:
 1. `oracle/golden_vectors.json` matches `oracle/taskledger_ref.py` exactly.
 2. Every module has a complete `solutions/<mod>/SOLUTION.md` with 'Why Each Step' and 5 Grilling Q&As.
-3. All 12 untouched starter crates compile (barring intentional Gate 1 Drill B anti-patterns) AND fail Gates 3 & 4 non-vacuously.
-4. All 12 reference solutions pass 100% of Gates 1–5 (including 48/48 seeded-mutant kills).
+3. All 16 untouched starter crates compile (barring intentional Gate 1 Drill B anti-patterns) AND fail Gates 3 & 4 non-vacuously.
+4. All 16 reference solutions pass 100% of Gates 1–5 (including 64/64 seeded-mutant kills).
 """
 
 from __future__ import annotations
@@ -44,14 +44,14 @@ def verify_solution_guides() -> None:
         q_count = sum(1 for i in range(1, 6) if f"Q{i}" in text)
         if q_count < 5:
             raise AssertionError(f"{guide} has {q_count}/5 Grilling Q&As")
-    print("[OK] All 12 SOLUTION.md walkthroughs ('Why Each Step' + 5 Grilling Q&As) verified.")
+    print("[OK] All 16 SOLUTION.md walkthroughs ('Why Each Step' + 5 Grilling Q&As) verified.")
 
 
 def main() -> int:
     verify_oracle_golden()
     verify_solution_guides()
 
-    print("\n--- Step 1: Verifying 12/12 untouched starters fail non-vacuously ---")
+    print("\n--- Step 1: Verifying 16/16 untouched starters fail non-vacuously ---")
     for mod in eval_module.MODULES:
         starter_res = eval_module.evaluate_module(mod, use_solutions=False)
         by_gate = {g.gate_number: g for g in starter_res}
@@ -61,14 +61,14 @@ def main() -> int:
             return 1
         print(f"  [OK] {mod}: starter fails Gates 3 & 4 non-vacuously as expected.")
 
-    print("\n--- Step 2: Verifying 12/12 reference solutions pass all 5 gates (48/48 mutants) ---")
+    print("\n--- Step 2: Verifying 16/16 reference solutions pass all 5 gates (64/64 mutants) ---")
     for mod in eval_module.MODULES:
         sol_res = eval_module.evaluate_module(mod, use_solutions=True)
         if not eval_module.print_report(mod, True, sol_res, verbose=True):
             print(f"[ERROR] Reference solution failed on {mod}!")
             return 1
 
-    print("\n[SUCCESS] Verified oracle, 12/12 non-vacuous starters, and 12/12 reference solutions across all 5 gates.")
+    print("\n[SUCCESS] Verified oracle, 16/16 non-vacuous starters, and 16/16 reference solutions across all 5 gates.")
     return 0
 
 

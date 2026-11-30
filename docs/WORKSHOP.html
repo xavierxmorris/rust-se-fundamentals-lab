@@ -752,15 +752,15 @@
     <aside class="sidebar" aria-label="Workshop navigation and progress">
       <div>
         <p class="sidebar-title">Rust 2024 &amp; SE Lab</p>
-        <p class="sidebar-meta">12 modules · Cold-Turkey Core + Agentic Python-to-Rust Rewrite</p>
+        <p class="sidebar-meta">16 modules · Cold-Turkey Core + Agentic Python-to-Rust Rewrite</p>
       </div>
 
       <div class="progress-panel">
         <div class="progress-header">
           <span>5-Gate Progress</span>
-          <span id="overall-count">0 / 60 gates</span>
+          <span id="overall-count">0 / 80 gates</span>
         </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" id="overall-bar-wrap">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0" id="overall-bar-wrap">
           <div class="progress-fill" id="overall-bar"></div>
         </div>
       </div>
@@ -770,11 +770,12 @@
         <ul class="nav-list">
           <li><a class="nav-link" href="#learning-graph">Learning Graph</a></li>
           <li><a class="nav-link" href="#roi-matrix">80/20 Human-vs-AI ROI</a></li>
+          <li><a class="nav-link" href="#cut-line">What NOT to Learn (Cut Line)</a></li>
           <li><a class="nav-link" href="#rewrite-loop">Agentic Rewrite Loop</a></li>
         </ul>
       </nav>
 
-      <nav aria-label="Modules R01 to R12">
+      <nav aria-label="Modules R01 to R16">
         <p class="nav-heading">Modules (taskledger Spine)</p>
         <ul class="nav-list" id="sidebar-module-links"></ul>
       </nav>
@@ -784,13 +785,13 @@
       <header class="doc-header">
         <h1>Rust 2024 &amp; Software Engineering Fundamentals in the AI Era</h1>
         <p class="lead">
-          When coding agents generate syntax and crate boilerplate on demand, your leverage shifts to encoding illegal states in types, catching borrow-checker escapes (<code>.clone()</code>, <code>Arc&lt;Mutex&gt;</code>, <code>.unwrap()</code>, cancel-unsafe <code>select!</code>), and proving rewrite equivalence with cross-language Differential Oracles.
+          When coding agents generate syntax and crate boilerplate on demand, your leverage shifts to encoding illegal states and capability witnesses in types, catching borrow-checker escapes (<code>.clone()</code>, <code>Rc&lt;RefCell&gt;</code>, <code>Arc&lt;Mutex&gt;</code>, <code>.unwrap()</code>, cancel-unsafe <code>select!</code>), and proving rewrite equivalence with Differential &amp; Deterministic Simulation Oracles.
         </p>
         <div class="spec-strip">
           <span><strong>Toolchain:</strong> Rust 1.100.1+ (Edition 2024)</span>
           <span><strong>Spine:</strong> Python 3.14 → Rust <code>taskledger</code> port</span>
-          <span><strong>Verification:</strong> 5-Stage Cargo Gate + 48 Seeded Mutants</span>
-          <span><strong>Solutions:</strong> <code>solutions/r01..r12/SOLUTION.md</code></span>
+          <span><strong>Verification:</strong> 80 Cargo Gates + 64 Seeded Mutants</span>
+          <span><strong>Solutions:</strong> <code>solutions/r01..r16/SOLUTION.md</code></span>
         </div>
       </header>
 
@@ -815,7 +816,7 @@
           </div>
 
           <div class="graph-svg-wrap">
-            <svg class="learning-dag" viewBox="0 0 920 430" role="img" aria-label="12-module Rust and Software Engineering prerequisite graph">
+            <svg class="learning-dag" viewBox="0 0 920 582" role="img" aria-label="16-module Rust and Software Engineering prerequisite graph">
               <defs>
                 <marker id="arrow-neutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9cb0c5"></path>
@@ -836,6 +837,9 @@
 
               <rect class="dag-layer-band" x="12" y="292" width="896" height="124"></rect>
               <text class="dag-layer-title" x="26" y="312">Layer 3 · Async Cancel Safety, ACID WAL, Strangler FFI, Trust Gates &amp; Capstone</text>
+
+              <rect class="dag-layer-band" x="12" y="444" width="896" height="124"></rect>
+              <text class="dag-layer-title" x="26" y="464">Layer 4 · Agentic-Era Arenas, Lock-Free RCU, Capability Type Rails &amp; Deterministic Simulation</text>
 
               <g id="dag-edges"></g>
               <g id="dag-nodes"></g>
@@ -879,6 +883,26 @@
               </tr>
             </thead>
             <tbody id="roi-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="cut-line">
+        <h2>Stop Here: The Cut Line — What NOT to Learn in the AI Era (Delegate 95%+ to Agents)</h2>
+        <p>
+          Once you master <code>R01</code>–<code>R16</code>, <strong>stop studying Rust syntax and macro trivia</strong>. Past <code>R16</code>, human memorization has negative ROI because coding agents generate syntactic ceremony in seconds—delegate the categories below to AI and verify them mechanically:
+        </p>
+
+        <div class="data-table-wrap">
+          <table class="roi-table">
+            <thead>
+              <tr>
+                <th>Delegate 95%+ to AI (Do Not Memorize)</th>
+                <th>Why Human Study Has Low ROI</th>
+                <th>Mechanical Verification Harness</th>
+              </tr>
+            </thead>
+            <tbody id="cutline-tbody"></tbody>
           </table>
         </div>
       </section>
@@ -1067,19 +1091,96 @@
         drillB: "Complete the end-to-end audit_ledger_cli rewrite combining R01 fingerprinting, R09 fencing/idempotency, and R03 fair scheduling.",
         grillQ: "Why does `reader.read_line(&mut buf)` + `buf.clear()` outperform `reader.lines()` on a 1,000,000-line JSONL stream?",
         grillA: "`BufRead::lines()` allocates and drops 1,000,000 separate heap `String`s (one per line), whereas reusing one `String` buffer with `buf.clear()` retains heap capacity across iterations, reducing line-buffer allocations from O(N) to O(1)."
+      },
+      {
+        id: "r13", slug: "r13_arena_graph_handles", short: "Arenas & DAGs", sub: "NodeId · ABA · Kahn",
+        layer: 4, x: 35, y: 484, split: "85% Cold / 15% Agentic",
+        title: "R13 · Cyclic Graphs Without RefCell: Generational Arenas, ABA Handles & Workflow DAGs",
+        desc: "Contiguous Arena<T> storage, NonZeroU32 generational NodeId handles preventing ABA slot-reuse bugs, and Kahn topological DAG scheduling.",
+        aiTrap: "Wrapping cyclic/parent-child graph nodes in Rc<RefCell<Node>> (runtime BorrowMutError panics + leaks) and missing partial cycles after wave 0.",
+        delegate: "Boilerplate graph visualization / JSON DTO wiring once Arena handles and Kahn invariants are fixed.",
+        drillA: "Implement Arena<T> + NodeId(u32, NonZeroU32) + WorkflowDag topological wave planner with zero RefCell/Mutex/Rc imports.",
+        drillB: "Remediate plan_dag_waves to match Python oracle/taskledger_ref.py and schedule a 5,000-node DAG within budget.",
+        grillQ: "Why does `NodeId` pair `index: u32` with `generation: NonZeroU32` instead of using a raw `usize` Vec index?",
+        grillA: "Without a generation counter, removing slot 3 and inserting a new job into recycled slot 3 causes stale handles to silently alias the wrong job (ABA corruption). Bumping `NonZeroU32` on removal rejects stale handles in O(1) while keeping `size_of::<Option<NodeId>>() == 8` bytes via niche optimization."
+      },
+      {
+        id: "r14", slug: "r14_send_sync_atomics", short: "Atomics & RCU", sub: "try_update · Snapshot",
+        layer: 4, x: 260, y: 484, split: "85% Cold / 15% Agentic",
+        title: "R14 · Thread-Safety (Send/Sync), Atomics (Acquire/Release) & Lock-Free RCU Config Snapshots",
+        desc: "Rust 1.100 AtomicU64::try_update CAS loops, Release/Acquire publication latches, and poison-resilient RCU SnapshotCell<T>.",
+        aiTrap: "Serializing hot config reads behind Arc<Mutex<State>> + .lock().unwrap() (convoy stalls + process-wide poison cascade crashes).",
+        delegate: "Architecture-specific inline assembly once std::sync::atomic Ordering contracts are clear.",
+        drillA: "Build lock-free AtomicSlidingMetrics (try_update checked cap reservation + fetch_max) and poison-resilient SnapshotCell<T>.",
+        drillB: "Harden ConcurrentQuotaRouter & evaluate_quota_window to survive 8 readers + 2 writers + 1 panicking thread.",
+        grillQ: "Why is recovering from `PoisonError::into_inner` completely sound on `SnapshotCell<T>` (`RwLock<Arc<T>>`)?",
+        grillA: "Inside `SnapshotCell::rcu`, the new `Arc<T>` is fully constructed by value before `*guard = next_arc` overwrites the pointer; if the update closure panics mid-flight, `*guard` still points to the untouched, immutable prior `Arc<T>`."
+      },
+      {
+        id: "r15", slug: "r15_agentic_type_rails", short: "Type Rails", sub: "Authorized · Sealed",
+        layer: 4, x: 485, y: 484, split: "90% Cold / 10% Agentic",
+        title: "R15 · Agent-Proof Type Rails: Capability Witnesses, Sealed Traits, #[must_use] & #[non_exhaustive]",
+        desc: "Unforgeable private-field Authorized<Cap> capability witnesses, private::Sealed traits, #[must_use] audit receipts, and #[non_exhaustive] contracts.",
+        aiTrap: "Adding an unauthenticated `execute_raw` helper that bypasses policy/MFA/tenant checks and silently dropping compliance audit receipts.",
+        delegate: "Repetitive request/response serde DTO struct fields once capability witnesses gate execution.",
+        drillA: "Encode sealed LedgerCapability, PolicyEngine::authorize -> Authorized<Cap>, PrivilegedExecutor, and #[must_use] ComplianceLog.",
+        drillB: "Delete the execute_raw bypass in authorize_and_dispatch and prove 100% compliance receipt parity with Python.",
+        grillQ: "Why is `authorize(...) -> Result<Authorized<Cap>, Error>` strictly stronger than `authorize(...) -> Result<(), Error>` when supervising AI agents?",
+        grillA: "A `Result<(), Error>` side-check can be forgotten by a new handler while still compiling; requiring private-field `Authorized<Cap>` (!Clone, !Deserialize) by value in `execute` makes skipping policy checks a hard type error."
+      },
+      {
+        id: "r16", slug: "r16_deterministic_simulation", short: "Simulation (DST)", sub: "SplitMix64 · chaos",
+        layer: 4, x: 705, y: 484, split: "80% Cold / 20% Agentic",
+        title: "R16 · Deterministic Simulation Testing (DST), Seeded Fault Injection & Conservation Oracles",
+        desc: "Virtual-tick SplitMix64 chaos simulation (drop/dup/reorder/crash-before-ack) and strict credit conservation across 200 universes.",
+        aiTrap: "Refunding escrowed credits unilaterally on local timeout when the worker already committed right before crashing (split-brain double-spend).",
+        delegate: "Simulation summary report table formatting once conservation laws and deterministic queues are wired.",
+        drillA: "Build SplitMix64, SimNetwork, SimJournal (Aborted tombstones), and run_deterministic_simulation with zero wall-clock or HashMap nondeterminism.",
+        drillB: "Remediate simulate_settlement_cluster to preserve 100% credit conservation across crashes, retries, and duplicate acks.",
+        grillQ: "Why must a coordinator never refund escrowed credits unilaterally on a local timeout without an `AbortAck` from `SimJournal`?",
+        grillA: "A timeout cannot distinguish a dropped request from a worker that durably committed the job and crashed 1us before sending `CommitAck`; refunding without recording a durable `Aborted` tombstone causes split-brain double-spend."
+      }
+    ];
+
+    const CUT_LINE_ITEMS = [
+      {
+        area: "macro_rules! TT-munchers & syn / quote proc-macros",
+        why: "Token-tree hygiene edge cases and syn AST visitors are verbose translation ceremony with minimal architectural transfer.",
+        verify: "Inspect generated code via `cargo expand`, test compile-fail diagnostics with `trybuild`, and run strict `cargo clippy` on expanded call sites."
+      },
+      {
+        area: "Framework, CLI & ORM attributes (clap, axum, serde, sqlx)",
+        why: "Attribute flag spellings and derive macros are pure lookup tables that coding agents recall instantaneously.",
+        verify: "Hold R08 cancel-safety, R09 Immediate transactions, R11 payload caps, and R15 Authorized<Cap> witnesses in mind; verify via integration & differential tests."
+      },
+      {
+        area: "build.rs, cc, bindgen & Cargo feature plumbing",
+        why: "Linker env vars (`cargo::rustc-link-lib`) and raw C header bindings are one-time setup glue.",
+        verify: "Audit only the `extern \"C\"` seam using R10 rules (`#[repr(C)]`, non-null zero-len slice checks, `catch_unwind`, and `// SAFETY:` proofs)."
+      },
+      {
+        area: "Hand-rolled Pin::new_unchecked & manual Future::poll state machines",
+        why: "`async fn`, `tokio::sync`, and `pin-project-lite` cover 99% of async Rust safely without subtle self-referential UB.",
+        verify: "Keep `#![forbid(unsafe_code)]` with `pin-project-lite`; if custom unsafe Pin code is ever unavoidable, gate it with `cargo +nightly miri test`."
+      },
+      {
+        area: "Raw CPU SIMD intrinsics (core::arch::x86_64 / aarch64)",
+        why: "Vendor instruction mnemonics are hardware lookup tables that agents translate cleanly once given a short scalar kernel.",
+        verify: "Profile first (R12), retain the scalar Rust function as ground truth, and prove bit-identical output via `proptest` (R07) + benchmarks."
       }
     ];
 
     const EDGES = [
-      ["r01", "r02"], ["r01", "r03"], ["r01", "r05"],
-      ["r02", "r04"], ["r02", "r07"], ["r02", "r11"],
-      ["r03", "r06"], ["r03", "r12"],
-      ["r04", "r06"], ["r04", "r08"],
-      ["r05", "r08"], ["r05", "r09"], ["r05", "r10"],
-      ["r06", "r07"], ["r06", "r09"],
-      ["r07", "r10"], ["r07", "r12"],
-      ["r08", "r09"], ["r08", "r12"],
-      ["r09", "r12"], ["r10", "r12"], ["r11", "r12"]
+      ["r01", "r02"], ["r01", "r03"], ["r01", "r05"], ["r01", "r13"],
+      ["r02", "r04"], ["r02", "r07"], ["r02", "r11"], ["r02", "r15"],
+      ["r03", "r06"], ["r03", "r12"], ["r03", "r13"],
+      ["r04", "r06"], ["r04", "r08"], ["r04", "r14"], ["r04", "r15"],
+      ["r05", "r08"], ["r05", "r09"], ["r05", "r10"], ["r05", "r14"],
+      ["r06", "r07"], ["r06", "r09"], ["r06", "r16"],
+      ["r07", "r10"], ["r07", "r12"], ["r07", "r16"],
+      ["r08", "r09"], ["r08", "r12"], ["r08", "r14"],
+      ["r09", "r12"], ["r09", "r16"],
+      ["r10", "r12"], ["r11", "r12"], ["r11", "r15"]
     ];
 
     const GATE_NAMES = [
@@ -1211,12 +1312,24 @@
 
     function buildTablesAndModules() {
       const roiBody = document.getElementById("roi-tbody");
+      const cutlineBody = document.getElementById("cutline-tbody");
       const modContainer = document.getElementById("modules-container");
       const navList = document.getElementById("sidebar-module-links");
 
       roiBody.innerHTML = "";
+      cutlineBody.innerHTML = "";
       modContainer.innerHTML = "";
       navList.innerHTML = "";
+
+      for (const item of CUT_LINE_ITEMS) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${esc(item.area)}</strong></td>
+          <td>${esc(item.why)}</td>
+          <td>${esc(item.verify)}</td>
+        `;
+        cutlineBody.appendChild(tr);
+      }
 
       for (const m of MODULES) {
         const tr = document.createElement("tr");
@@ -1360,8 +1473,9 @@
         });
       }
 
-      document.getElementById("overall-count").textContent = `${total} / 60 gates`;
-      document.getElementById("overall-bar").style.transform = `scaleX(${total / 60})`;
+      const totalGates = MODULES.length * 5;
+      document.getElementById("overall-count").textContent = `${total} / ${totalGates} gates`;
+      document.getElementById("overall-bar").style.transform = `scaleX(${total / totalGates})`;
       document.getElementById("overall-bar-wrap").setAttribute("aria-valuenow", String(total));
     }
 

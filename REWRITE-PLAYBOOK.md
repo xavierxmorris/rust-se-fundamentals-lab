@@ -13,7 +13,7 @@ When developers say *"Rewrite this Python module in Rust"* with no structural co
 
 ## 1. The 5-Step Agentic Rewrite Loop
 
-Use this exact workflow on every `Drill B` in `R01`–`R12` — and on real production rewrites:
+Use this exact workflow on every `Drill B` in `R01`–`R16` — and on real production rewrites:
 
 ### Step 1 — Lock a Cross-Language Differential Oracle *Before* Writing Rust
 Never treat legacy source code as prose to summarize; treat the **running legacy program** as an executable specification.
@@ -77,6 +77,11 @@ Before accepting any AI-generated Rust diff, check these six hotspots line by li
 6. **`unsafe` & FFI Audit (`R10`):**
    - Never pass a potentially null pointer to `std::slice::from_raw_parts(ptr, 0)` — even when `len == 0`, `ptr` must be non-null and aligned!
    - Wrap every `extern "C"` body in `std::panic::catch_unwind` so Rust panics never unwind across foreign stack frames (instant UB).
+7. **Graph, Lock-Free Config, Capability & Simulation Audit (`R13`–`R16`):**
+   - Did the agent wrap graph nodes in `Rc<RefCell<Node>>` instead of a contiguous generational `Arena<T>` + `NodeId(u32, NonZeroU32)` (`R13`)?
+   - Did the agent serialize read-heavy config behind `Arc<Mutex<T>>` + `.lock().unwrap()` (poison cascade!) instead of `AtomicU64::try_update` + RCU `SnapshotCell<T>` (`R14`)?
+   - Can any handler call a privileged executor directly without an `Authorized<Cap>` witness or drop a `#[must_use]` `ExecutionReceipt` (`R15`)?
+   - On network/worker retries, did the agent refund escrowed state on a local timeout *without* confirming a durable `Aborted` tombstone in the journal (`R16`)?
 
 ---
 
@@ -108,3 +113,16 @@ Audit `src/drill_b_ai_rewrite.rs` as a adversarial systems reviewer:
 2. Check for integer overflow, UTF-8 byte/char confusion, lock ordering, `select!` cancellation loss, or partial-failure leaks.
 3. Propose 3 `proptest` or boundary inputs most likely to diverge from `oracle/taskledger_ref.py`.
 ```
+
+---
+
+## 3. The Cut Line: What NOT to Learn (Delegate 95%+ to Agents & Verify Mechanically)
+
+Do **not** treat every dark corner of Rust as something you must write cold. Once you own `R01`–`R16`, delegate syntax-heavy ceremony to agents and hold them accountable with mechanical verifiers:
+
+1. **Declarative (`macro_rules!`) & Procedural (`syn` / `quote`) Macros:** Prompt the agent with the exact desired input/output Rust tokens, then audit with `cargo expand`, `trybuild` compile-fail tests (proving invalid macro invocations produce clear errors), and `cargo clippy --all-targets -- -D warnings`.
+2. **CLI / Web / SQL Macro Attributes (`clap`, `axum`, `serde`, `sqlx`):** Let the agent generate derive structs and route wiring while *you* enforce `Authorized<Cap>` extractors (`R15`), request byte/depth limits (`R11`), `select!` cancellation safety (`R08`), and `BEGIN IMMEDIATE` / idempotency keys (`R09`).
+3. **`build.rs` & `bindgen` C Header Glue:** Let the agent scaffold `build.rs` and raw bindings, then wrap them immediately in a safe RAII module audited under `R10`'s pointer, layout (`#[repr(C)]`), and `catch_unwind` checklist.
+4. **Manual `Pin` Projections & Raw `Future::poll` Impls:** Instruct agents to use `async fn`, `tokio::sync`, or `pin-project-lite` under `#![forbid(unsafe_code)]`; reject hand-written `Pin::new_unchecked` unless proven necessary by profiling and clean under `cargo +nightly miri test`.
+5. **Architecture-Specific SIMD Intrinsics (`core::arch`):** Keep a clean, obvious scalar Rust function as the permanent reference implementation, let the agent write the AVX2/NEON fast path, and require a `proptest` (`R07`) asserting `simd_kernel(&buf) == scalar_kernel(&buf)` across arbitrary lengths, alignments, and byte patterns.
+

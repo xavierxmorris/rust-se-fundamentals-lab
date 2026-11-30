@@ -84,6 +84,145 @@
         }
       }
     ],
+    "authorize_and_dispatch": [
+      {
+        "expected": {
+          "committed_count": 3,
+          "compliance_digests": [
+            "03b6a0362b2de54f",
+            "518781ef886107e5",
+            "cc67f91ae35e175c"
+          ],
+          "denied_count": 3,
+          "ok": true,
+          "outcomes": [
+            {
+              "command_id": "c-1",
+              "receipt_digest": "03b6a0362b2de54f",
+              "status": "Committed"
+            },
+            {
+              "command_id": "c-1",
+              "receipt_digest": null,
+              "status": "Denied:ReplayDetected"
+            },
+            {
+              "command_id": "c-2",
+              "receipt_digest": null,
+              "status": "Denied:CrossTenantDenied"
+            },
+            {
+              "command_id": "c-3",
+              "receipt_digest": "518781ef886107e5",
+              "status": "Committed"
+            },
+            {
+              "command_id": "c-4",
+              "receipt_digest": null,
+              "status": "Denied:MfaRequired"
+            },
+            {
+              "command_id": "c-5",
+              "receipt_digest": "cc67f91ae35e175c",
+              "status": "Committed"
+            }
+          ],
+          "total_debited_credits": 130
+        },
+        "input": {
+          "policy": {
+            "enforce_mfa_for_admin": true,
+            "max_debit_credits": 250,
+            "revoked_actors": [
+              "bot-revoked"
+            ]
+          },
+          "requests": [
+            {
+              "action": "WriteTask",
+              "actor_id": "worker-1",
+              "actor_tenant": "acme",
+              "command_id": "c-1",
+              "cross_tenant_auditor": false,
+              "debit_credits": 80,
+              "mfa_verified": false,
+              "scopes": [
+                "Read",
+                "Write"
+              ],
+              "target_tenant": "acme"
+            },
+            {
+              "action": "WriteTask",
+              "actor_id": "worker-1",
+              "actor_tenant": "acme",
+              "command_id": "c-1",
+              "cross_tenant_auditor": false,
+              "debit_credits": 80,
+              "mfa_verified": false,
+              "scopes": [
+                "Read",
+                "Write"
+              ],
+              "target_tenant": "acme"
+            },
+            {
+              "action": "WriteTask",
+              "actor_id": "worker-1",
+              "actor_tenant": "acme",
+              "command_id": "c-2",
+              "cross_tenant_auditor": false,
+              "debit_credits": 10,
+              "mfa_verified": false,
+              "scopes": [
+                "Read",
+                "Write"
+              ],
+              "target_tenant": "other"
+            },
+            {
+              "action": "ReadLedger",
+              "actor_id": "auditor-1",
+              "actor_tenant": "secops",
+              "command_id": "c-3",
+              "cross_tenant_auditor": true,
+              "debit_credits": 0,
+              "mfa_verified": true,
+              "scopes": [
+                "Read"
+              ],
+              "target_tenant": "acme"
+            },
+            {
+              "action": "PurgeTenant",
+              "actor_id": "admin-1",
+              "actor_tenant": "acme",
+              "command_id": "c-4",
+              "cross_tenant_auditor": false,
+              "debit_credits": 50,
+              "mfa_verified": false,
+              "scopes": [
+                "Admin"
+              ],
+              "target_tenant": "acme"
+            },
+            {
+              "action": "PurgeTenant",
+              "actor_id": "admin-1",
+              "actor_tenant": "acme",
+              "command_id": "c-5",
+              "cross_tenant_auditor": false,
+              "debit_credits": 50,
+              "mfa_verified": true,
+              "scopes": [
+                "Admin"
+              ],
+              "target_tenant": "acme"
+            }
+          ]
+        }
+      }
+    ],
     "canonicalize_spec": [
       {
         "expected": {
@@ -192,6 +331,210 @@
               "task_id": "t4"
             }
           ]
+        }
+      }
+    ],
+    "evaluate_quota_window": [
+      {
+        "expected": {
+          "active_epoch": 2,
+          "decisions": [
+            {
+              "epoch": 1,
+              "outcome": "Accepted",
+              "req_id": "r1"
+            },
+            {
+              "epoch": 1,
+              "outcome": "RejectedTenantCap",
+              "req_id": "r2"
+            },
+            {
+              "epoch": 1,
+              "outcome": "RejectedBlocked",
+              "req_id": "r3"
+            },
+            {
+              "epoch": 2,
+              "outcome": "Accepted",
+              "req_id": "r4"
+            },
+            {
+              "epoch": 2,
+              "outcome": "RejectedGlobalCap",
+              "req_id": "r5"
+            },
+            {
+              "epoch": 2,
+              "outcome": "Released",
+              "req_id": "r1"
+            },
+            {
+              "epoch": 2,
+              "outcome": "Accepted",
+              "req_id": "r6"
+            }
+          ],
+          "global_in_flight": 35,
+          "ok": true,
+          "peak_global_in_flight": 35,
+          "tenant_in_flight": {
+            "acme": 15,
+            "vip": 20
+          }
+        },
+        "input": {
+          "events": [
+            {
+              "credits": 20,
+              "kind": "reserve",
+              "req_id": "r1",
+              "tenant": "acme"
+            },
+            {
+              "credits": 15,
+              "kind": "reserve",
+              "req_id": "r2",
+              "tenant": "acme"
+            },
+            {
+              "credits": 5,
+              "kind": "reserve",
+              "req_id": "r3",
+              "tenant": "suspended"
+            },
+            {
+              "config": {
+                "blocked_tenants": [
+                  "suspended"
+                ],
+                "default_tenant_cap": 40,
+                "epoch": 2,
+                "global_cap": 50,
+                "tenant_overrides": {
+                  "vip": 45
+                }
+              },
+              "kind": "reload_config"
+            },
+            {
+              "credits": 15,
+              "kind": "reserve",
+              "req_id": "r4",
+              "tenant": "acme"
+            },
+            {
+              "credits": 20,
+              "kind": "reserve",
+              "req_id": "r5",
+              "tenant": "vip"
+            },
+            {
+              "kind": "release",
+              "req_id": "r1"
+            },
+            {
+              "credits": 20,
+              "kind": "reserve",
+              "req_id": "r6",
+              "tenant": "vip"
+            }
+          ],
+          "initial_config": {
+            "blocked_tenants": [
+              "suspended"
+            ],
+            "default_tenant_cap": 30,
+            "epoch": 1,
+            "global_cap": 50,
+            "tenant_overrides": {
+              "vip": 45
+            }
+          }
+        }
+      }
+    ],
+    "plan_dag_waves": [
+      {
+        "expected": {
+          "ok": true,
+          "scheduled_count": 4,
+          "wave_count": 3,
+          "waves": [
+            [
+              "ingest"
+            ],
+            [
+              "embed",
+              "index"
+            ],
+            [
+              "publish"
+            ]
+          ]
+        },
+        "input": {
+          "jobs": [
+            {
+              "deps": [],
+              "id": " ingest "
+            },
+            {
+              "deps": [
+                "ingest",
+                "ingest"
+              ],
+              "id": "embed"
+            },
+            {
+              "deps": [
+                "ingest"
+              ],
+              "id": "index"
+            },
+            {
+              "deps": [
+                "index",
+                "embed"
+              ],
+              "id": "publish"
+            },
+            {
+              "deps": [],
+              "id": "cancelled-job"
+            }
+          ],
+          "removed_jobs": [
+            "cancelled-job"
+          ]
+        }
+      },
+      {
+        "expected": {
+          "error": "CycleDetected:alpha,beta",
+          "ok": false
+        },
+        "input": {
+          "jobs": [
+            {
+              "deps": [],
+              "id": "root"
+            },
+            {
+              "deps": [
+                "root",
+                "beta"
+              ],
+              "id": "alpha"
+            },
+            {
+              "deps": [
+                "alpha"
+              ],
+              "id": "beta"
+            }
+          ],
+          "removed_jobs": []
         }
       }
     ],
@@ -328,6 +671,94 @@
               "seq": 4,
               "task_id": "t4",
               "tenant": "beta"
+            }
+          ]
+        }
+      }
+    ],
+    "simulate_settlement_cluster": [
+      {
+        "expected": {
+          "conserved": true,
+          "duplicate_acks_ignored": 1,
+          "in_flight_escrow": 0,
+          "journal_committed_credits": 40,
+          "ok": true,
+          "refunded": 25,
+          "settled": 40,
+          "total_minted": 65,
+          "tx_states": {
+            "tx-abort-late-exec": "Refunded",
+            "tx-commit-after-crash": "Settled"
+          }
+        },
+        "input": {
+          "network_script": [
+            {
+              "crash_before_ack": true,
+              "step": "deliver_exec",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "step": "timeout_tick",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "step": "timeout_tick",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "step": "deliver_abort",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "duplicate": true,
+              "step": "deliver_ack",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "duplicate": false,
+              "step": "deliver_ack",
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "step": "timeout_tick",
+              "tx_id": "tx-abort-late-exec"
+            },
+            {
+              "step": "timeout_tick",
+              "tx_id": "tx-abort-late-exec"
+            },
+            {
+              "step": "deliver_abort",
+              "tx_id": "tx-abort-late-exec"
+            },
+            {
+              "duplicate": false,
+              "step": "deliver_ack",
+              "tx_id": "tx-abort-late-exec"
+            },
+            {
+              "crash_before_ack": false,
+              "step": "deliver_exec",
+              "tx_id": "tx-abort-late-exec"
+            },
+            {
+              "duplicate": false,
+              "step": "deliver_ack",
+              "tx_id": "tx-abort-late-exec"
+            }
+          ],
+          "transfers": [
+            {
+              "credits": 40,
+              "max_retries": 1,
+              "tx_id": "tx-commit-after-crash"
+            },
+            {
+              "credits": 25,
+              "max_retries": 1,
+              "tx_id": "tx-abort-late-exec"
             }
           ]
         }

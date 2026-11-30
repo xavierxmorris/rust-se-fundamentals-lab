@@ -10,7 +10,7 @@ env:
 
 jobs:
   verify-lab:
-    name: Verify 12 Modules & 5-Stage Gates (${{ matrix.os }})
+    name: Verify 16 Modules & 5-Stage Gates (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -32,5 +32,5 @@ jobs:
       - name: Cache Cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Verify workspace compilation, non-vacuous starters, and 12/12 reference solutions
+      - name: Verify workspace compilation, non-vacuous starters, and 16/16 reference solutions
         run: python scripts/verify_all.py

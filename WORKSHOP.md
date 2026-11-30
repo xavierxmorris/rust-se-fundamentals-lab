@@ -1,7 +1,7 @@
 # Workshop Handbook: Rust 2024 & Software Engineering Fundamentals in the AI Era
 
 **Repository:** `https://github.com/xavierxmorris/rust-se-fundamentals-lab` (`C:\Users\xaviermorris\Documents\rust-se-fundamentals-lab`)  
-**Cadence:** Twelve 60–90 minute modules (`R01`–`R12`, 12–18 hours total)  
+**Cadence:** Sixteen 60–90 minute modules (`R01`–`R16`, 16–24 hours total)  
 **Toolchain:** Rust `1.100.1+` (`edition = "2024"`) · `cargo clippy` · `proptest` · `tokio` · `rusqlite` (`bundled`) · `tracing` · Python `3.11+` Differential Oracle  
 **Rewrite Spine:** Progressive Python 3.14 -> Rust 2024 rewrite of **`taskledger`** (from [`python-se-fundamentals-lab`](https://github.com/xavierxmorris/python-se-fundamentals-lab))
 
@@ -35,12 +35,16 @@ Spend **80% of your deliberate study** building ownership, type-invariant, concu
 | **R10 · Strangler FFI & `unsafe` Auditing** | **90% Cold** / 10% Agentic | Agents hallucinate unsound `extern "C"` code (`from_raw_parts(null, 0)`, unwinding panics across FFI, double-free handles). | Mechanical C header typedef formatting. |
 | **R11 · Security & Trust Confinement** | **85% Cold** / 15% Agentic | Agents check paths with `str::starts_with` (bypassed by `work_evil`) or deserialize multi-MB untrusted JSON before checking size/depth. | Memorizing CVE IDs instead of structural confinement. |
 | **R12 · `tracing`, Streaming & CLI Capstone** | **70% Cold** / 30% Agentic | Measuring span hierarchies and streaming `BufRead::read_line` reuse beats guessing at bottlenecks during end-to-end rewrites. | CLI argument help-text formatting. |
+| **R13 · Generational Arenas & Workflow DAGs** | **85% Cold** / 15% Agentic | Agents tangle cyclic/parent-child graphs in `Rc<RefCell<Node>>` (runtime panics + leaks) instead of contiguous `Arena<T>` + ABA-safe `NodeId(u32, NonZeroU32)`. | Boilerplate graph serialization glue. |
+| **R14 · `Send`/`Sync`, Atomics & Lock-Free RCU** | **85% Cold** / 15% Agentic | Agents wrap hot read configs in `Arc<Mutex<T>>` + `.lock().unwrap()` (convoy stalls + poison cascade crashes) instead of `try_update` atomics & RCU `SnapshotCell<T>`. | Architecture-specific inline asm fences. |
+| **R15 · Agent-Proof Capability Type Rails** | **90% Cold** / 10% Agentic | Prose rules in `AGENTS.md` get bypassed; private-field `Authorized<Cap>` witnesses, `private::Sealed`, `#[must_use]`, and `#[non_exhaustive]` make bypasses fail `rustc`. | Repetitive DTO struct conversions. |
+| **R16 · Deterministic Simulation Testing (DST)** | **80% Cold** / 20% Agentic | Happy-path tests miss `crash_before_ack` + packet reorder split-brain bugs; seeded virtual-time DST + conservation laws catch and replay them in <1ms. | Boilerplate CLI test report formatting. |
 
 ---
 
-## 2. The 12-Module Dependency Learning Graph
+## 2. The 16-Module Dependency Learning Graph
 
-Every directed edge below represents a **true conceptual prerequisite**: ownership & slice borrowing (`R01`) unlocks zero-alloc iterators (`R03`) and lifetime/RAII guards (`R05`); ADTs/typestate (`R02`) unlocks trait error taxonomies (`R04`), property/differential harnesses (`R07`), and trust confinement (`R11`); lifetimes + traits (`R04`, `R05`) unlock cancellation-safe async (`R08`), ACID WAL storage (`R09`), and sound C-ABI strangler seams (`R10`).
+Every directed edge below represents a **true conceptual prerequisite**: ownership & slice borrowing (`R01`) unlocks zero-alloc iterators (`R03`), lifetime/RAII guards (`R05`), and generational arenas (`R13`); ADTs/typestate (`R02`) unlocks trait error taxonomies (`R04`), property/differential harnesses (`R07`), trust confinement (`R11`), and proof-carrying capability rails (`R15`); lifetimes + traits + async (`R04`, `R05`, `R08`) unlock lock-free atomics/RCU (`R14`), ACID WAL storage (`R09`), sound C-ABI strangler seams (`R10`), and Deterministic Simulation Testing (`R16`).
 
 ```mermaid
 graph TD
@@ -65,28 +69,46 @@ graph TD
         R12["R12 · Tracing, Streaming & CLI Rewrite<br/>SpanRecorder · BufRead reuse · full taskledger"]
     end
 
+    subgraph L4["Layer 4 · Agentic-Era Arenas, Lock-Free RCU, Type Rails & DST"]
+        R13["R13 · Arenas, ABA Handles & DAGs<br/>Arena<T> · NodeId(u32, NonZeroU32) · Kahn waves"]
+        R14["R14 · Send/Sync, Atomics & RCU<br/>try_update CAS · Acquire/Release · SnapshotCell"]
+        R15["R15 · Agent-Proof Type Rails<br/>Authorized<Cap> witness · Sealed · #[must_use]"]
+        R16["R16 · Deterministic Simulation (DST)<br/>SplitMix64 · SimNetwork/Journal · conservation"]
+    end
+
     R01 --> R02
     R01 --> R03
     R01 --> R05
+    R01 --> R13
     R02 --> R04
     R02 --> R07
     R02 --> R11
+    R02 --> R15
     R03 --> R06
     R03 --> R12
+    R03 --> R13
     R04 --> R06
     R04 --> R08
+    R04 --> R14
+    R04 --> R15
     R05 --> R08
     R05 --> R09
     R05 --> R10
+    R05 --> R14
     R06 --> R07
     R06 --> R09
+    R06 --> R16
     R07 --> R10
     R07 --> R12
+    R07 --> R16
     R08 --> R09
     R08 --> R12
+    R08 --> R14
     R09 --> R12
+    R09 --> R16
     R10 --> R12
     R11 --> R12
+    R11 --> R15
 ```
 
 ---
@@ -169,3 +191,38 @@ graph TD
 - **Python -> Rust Shift:** Combine thread-isolated `tracing::subscriber::with_default` structured spans, single-buffer `BufRead::read_line` JSONL streaming, and your R01+R03+R09 primitives into a complete, audited `taskledger` rewrite.
 - **Drill A (Cold):** Custom `SpanRecorder` (`tracing_subscriber::Layer`) + constant-memory `stream_audit_summary` reusing one `String` line buffer across thousands of JSONL records.
 - **Drill B (Rewrite):** End-to-end `audit_ledger_cli` capstone verified bit-for-bit against `oracle/taskledger_ref.py` and 5,000-command latency budgets.
+
+### R13 · Cyclic Graphs Without `RefCell`: Generational Arenas, ABA Handles & Workflow DAGs (`crates/r13_arena_graph_handles`)
+- **Python -> Rust Shift:** Python object graphs store direct cyclic pointers cleaned up by GC; AI agents port them to Rust as `Rc<RefCell<Node>>` spaghetti (cache misses, `BorrowMutError` runtime panics, reference-cycle leaks). Systems Rust stores nodes contiguously in `Arena<T>` and addresses them with 8-byte `Copy` generational handles (`NodeId { index: u32, generation: NonZeroU32 }`) immune to ABA slot-reuse corruption.
+- **Drill A (Cold):** Contiguous `Arena<T>` + `NodeId` with overflow-safe generation retirement + `WorkflowDag` Kahn's topological wave scheduler & cycle detector (`0` `RefCell`/`Mutex`/`Rc` imports).
+- **Drill B (Rewrite):** Remediate `plan_dag_waves` against `oracle/taskledger_ref.py` (`plan_dag_waves`) and schedule a 5,000-node DAG within Gate 5's latency budget.
+
+### R14 · Thread-Safety (`Send`/`Sync`), Atomics (`Acquire`/`Release`) & Lock-Free RCU Snapshots (`crates/r14_send_sync_atomics`)
+- **Python -> Rust Shift:** Instead of serializing every reader behind `Arc<Mutex<Config>>` + `.lock().unwrap()` (which stalls multi-core throughput and crashes all threads if one caller panics), combine Rust 1.100's `AtomicU64::try_update` CAS loops (`AcqRel`/`Acquire` vs `Relaxed`) with Read-Copy-Update (`SnapshotCell<T>` backed by poison-resilient `RwLock<Arc<T>>`).
+- **Drill A (Cold):** Lock-free `AtomicSlidingMetrics` (`try_update` saturating/checked cap reservation, `fetch_max` peak latency, `Release`/`Acquire` epoch latch) + poison-resilient `SnapshotCell<T>`.
+- **Drill B (Rewrite):** Remediate `ConcurrentQuotaRouter` & `evaluate_quota_window` to survive 8 readers + 2 hot-reload writers + 1 intentionally panicking thread in Gate 5.
+
+### R15 · Agent-Proof Type Rails: Capability Witnesses, Sealed Traits, `#[must_use]` & `#[non_exhaustive]` (`crates/r15_agentic_type_rails`)
+- **Python -> Rust Shift:** Turn security & compliance rules from prose comments into **unforgeable compile-time capabilities**: private-field linear witnesses (`Authorized<Cap>`, `!Clone`, `!Deserialize`) minted solely by `PolicyEngine::authorize`, `private::Sealed` capability traits, `#[must_use]` `ExecutionReceipt` / `CommitTicket`, and `#[non_exhaustive]` configs/errors.
+- **Drill A (Cold):** `PolicyEngine` + `Authorized<Cap>` + `PrivilegedExecutor` + `ComplianceLog` enforcing tenant isolation, read-only cross-tenant auditing, Admin MFA, and replay protection.
+- **Drill B (Rewrite):** Delete an AI-generated `execute_raw` policy bypass in `authorize_and_dispatch` and prove 100% receipt conservation against `oracle/taskledger_ref.py`.
+
+### R16 · Deterministic Simulation Testing (DST), Seeded Fault Injection & Conservation Oracles (`crates/r16_deterministic_simulation`)
+- **Python -> Rust Shift:** Replace flaky `sleep()`-based integration tests with **FoundationDB/TigerBeetle-style Deterministic Simulation**: a pure virtual clock (`tick: u64`), `SplitMix64` seeded PRNG, `BTreeMap` deterministic event queues, `SimNetwork` (30% drop/duplicate/reorder), and `SimJournal` (`crash_before_ack` + `Aborted` fencing tombstones).
+- **Drill A (Cold):** `SplitMix64` + `SimNetwork` + `SimJournal` + `run_deterministic_simulation` proving bit-for-bit seed replayability and 100% credit conservation (`total_minted == settled + in_flight_escrow + refunded`, `0` split-brain refunds) across 200 chaotic universes.
+- **Drill B (Rewrite):** Remediate `simulate_settlement_cluster` to eliminate unilateral timeout refunds and duplicate-ack double-settlement against `oracle/taskledger_ref.py`.
+
+---
+
+## 5. Stop Here: The Cut Line — What NOT to Learn in the AI Era (Delegate 95%+ to Agents)
+
+A decisive part of engineering judgment in the AI era is knowing **when to stop studying syntax**. Once you have completed `R01`–`R16`, **do not spend weeks memorizing the topics below**—delegate 95%+ of their authorship to coding agents and verify their output mechanically:
+
+| Low-ROI Topic (Delegate 95%+ to AI) | Why Memorizing It Wastes Your Time | Mechanical Verification Harness to Run Instead |
+|---|---|---|
+| **1. `macro_rules!` TT-munchers & `syn` / `quote` proc-macros** | Esoteric token-tree hygiene rules and `syn` AST visitors are pure syntactic translation with near-zero architectural transfer. | Run `cargo expand` to inspect the generated Rust, gate compile-fail edge cases with `trybuild`, and enforce strict `clippy` on expanded call sites. |
+| **2. Framework, CLI & ORM attribute ceremony (`clap`, `axum`, `serde`, `sqlx`)** | Memorizing `#[clap(long, env)]`, `#[serde(tag = ...)]`, or router extractor tuples is documentation trivia that LLMs recall instantaneously. | Apply `R08` cancel-safety, `R09` `BEGIN IMMEDIATE` isolation, `R11` size/depth caps, and `R15` `Authorized<Cap>` extractors; verify via integration & differential tests. |
+| **3. `build.rs`, `cc`, `bindgen` & Cargo feature-flag plumbing** | Linker directives (`cargo::rustc-link-search`) and C header bindings are written once at project setup and rarely touched again. | Audit only the resulting `extern "C"` seam with `R10` invariants (`#[repr(C)]`, null/zero-length slice checks, `catch_unwind`, `// SAFETY:` comments). |
+| **4. Hand-rolled `Pin::new_unchecked` & manual `Future::poll` state machines** | Modern `async fn`, `tokio::sync`, and `pin-project-lite` cover 99% of async Rust safely; hand-rolling `unsafe` pinning invites subtle aliasing UB. | Keep `#![forbid(unsafe_code)]` with `async fn` / `pin-project-lite`; if custom `unsafe` `Pin` code is ever proposed by an agent, gate it under `cargo +nightly miri test`. |
+| **5. Raw CPU SIMD intrinsics (`core::arch::x86_64` / `aarch64`)** | Intrinsic instruction mnemonics are 1,000-page vendor tables that coding agents map cleanly once given a short, pure scalar loop. | Measure with `R12` spans/benchmarks first, keep the scalar Rust function as the ground-truth oracle, and run `proptest` (`R07`) proving `simd_fn(x) == scalar_fn(x)` across random alignments and lengths. |
+
