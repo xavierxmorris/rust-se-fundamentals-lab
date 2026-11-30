@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/r01_ownership_borrowing",
+    "crates/r02_adts_typestate",
+    "crates/r03_collections_iterators",
+    "crates/r04_traits_errors",
+    "crates/r05_lifetimes_raii",
+    "crates/r06_modular_architecture",
+    "crates/r07_differential_testing",
+    "crates/r08_async_tokio",
+    "crates/r09_durable_sqlite",
+    "crates/r10_ffi_strangler_unsafe",
+    "crates/r11_security_boundaries",
+    "crates/r12_profiling_rewrite_capstone",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+authors = ["Xavier X. Morris <29590797+xavierxmorris@users.noreply.github.com>"]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+proptest = "1.6"
+tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "sync", "time", "io-util"] }
+rusqlite = { version = "0.33", features = ["bundled"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "registry"] }
+tempfile = "3.15"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(taskledger_mutant)'] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"

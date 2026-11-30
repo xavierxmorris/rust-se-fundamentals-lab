@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rust 2024 &amp; Software Engineering Fundamentals Workshop</title>
+  <style>
+    :root {
+      --bg-page: #f3f5f8;
+      --bg-surface: #ffffff;
+      --bg-panel: #e9edf3;
+      --bg-subtle: #eef2f6;
+      --bg-code: #e5ebf3;
+      --ink-primary: #141b24;
+      --ink-secondary: #334152;
+      --ink-muted: #4f6073;
+      --accent: #9a3412;
+      --accent-hover: #7c2d12;
+      --accent-tint: #fae6dc;
+      --upstream-fill: #e3edf7;
+      --upstream-stroke: #1d4e78;
+      --downstream-fill: #e2f2e9;
+      --downstream-stroke: #185c37;
+      --ok-ink: #185c37;
+      --ok-bg: #e2f2e9;
+      --ok-border: #8ec5a6;
+      --border: #cbd4e1;
+      --border-strong: #9cb0c5;
+      --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    html {
+      font-size: 16px;
+      scroll-behavior: smooth;
+      caret-color: var(--accent);
+      scrollbar-color: var(--border-strong) var(--bg-panel);
+      scrollbar-width: thin;
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-panel);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border: 2px solid var(--bg-panel);
+      border-radius: 6px;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      font-variant-numeric: tabular-nums;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+      text-decoration-thickness: 2px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 18rem minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1.125rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin: 0;
+      color: var(--ink-primary);
+      line-height: 1.3;
+    }
+
+    .sidebar-meta {
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+      margin: 0.35rem 0 0;
+      line-height: 1.45;
+    }
+
+    .progress-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.875rem;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 0.45rem;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--bg-panel);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .nav-heading {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin: 0 0 0.35rem;
+      padding: 0 0.35rem;
+    }
+
+    .nav-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      text-decoration: none;
+      color: var(--ink-secondary);
+      border: 1px solid transparent;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .nav-link:hover {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      text-decoration: none;
+    }
+
+    .nav-link.is-active {
+      background: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .nav-pill {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+      background: var(--bg-panel);
+    }
+
+    .nav-pill.is-complete {
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+      font-weight: 600;
+    }
+
+    .main-content {
+      padding: 2.25rem 2.75rem 4.5rem;
+      max-width: 74rem;
+      width: 100%;
+    }
+
+    header.doc-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 2.125rem;
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      margin: 0 0 0.75rem;
+      color: var(--ink-primary);
+      text-wrap: balance;
+    }
+
+    .lead {
+      font-size: 1.0625rem;
+      color: var(--ink-secondary);
+      max-width: 68ch;
+      margin: 0 0 1.125rem;
+    }
+
+    .spec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 1rem;
+    }
+
+    .spec-strip strong {
+      color: var(--ink-primary);
+    }
+
+    h2 {
+      font-size: 1.4375rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin: 2.75rem 0 0.85rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--ink-primary);
+      text-wrap: balance;
+    }
+
+    h3 {
+      font-size: 1.125rem;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      margin: 1.5rem 0 0.5rem;
+      color: var(--ink-primary);
+      text-wrap: balance;
+    }
+
+    p {
+      max-width: 68ch;
+      margin: 0 0 0.9rem;
+      color: var(--ink-secondary);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--bg-code);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ink-primary);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.875rem 1rem;
+      overflow-x: auto;
+      margin: 0.75rem 0 1.25rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--ink-primary);
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .graph-workspace {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin: 1rem 0 1.75rem;
+    }
+
+    .graph-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.875rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .graph-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.875rem;
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      display: inline-block;
+    }
+
+    .swatch-selected { background: var(--accent); border-color: var(--accent); }
+    .swatch-upstream { background: var(--upstream-fill); border-color: var(--upstream-stroke); }
+    .swatch-downstream { background: var(--downstream-fill); border-color: var(--downstream-stroke); }
+    .swatch-done { background: var(--ok-bg); border-color: var(--ok-ink); }
+
+    .btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0.375rem 0.75rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-panel);
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      background: var(--accent-tint);
+    }
+
+    .graph-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg.learning-dag {
+      width: 100%;
+      min-width: 820px;
+      height: auto;
+      display: block;
+    }
+
+    .dag-layer-band {
+      fill: var(--bg-subtle);
+      stroke: var(--border);
+      stroke-width: 1;
+      rx: 8;
+    }
+
+    .dag-layer-title {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      fill: var(--ink-muted);
+    }
+
+    .dag-edge {
+      fill: none;
+      stroke: var(--border-strong);
+      stroke-width: 1.5;
+      transition: stroke 160ms ease, opacity 160ms ease;
+    }
+
+    .dag-edge.is-dimmed {
+      opacity: 0.2;
+    }
+
+    .dag-edge.is-upstream {
+      stroke: var(--upstream-stroke);
+      stroke-width: 2.4;
+    }
+
+    .dag-edge.is-downstream {
+      stroke: var(--downstream-stroke);
+      stroke-width: 2.4;
+    }
+
+    .dag-node {
+      cursor: pointer;
+    }
+
+    .dag-node rect {
+      fill: var(--bg-surface);
+      stroke: var(--border-strong);
+      stroke-width: 1.5;
+      rx: 8;
+      transition: fill 150ms ease, stroke 150ms ease;
+    }
+
+    .dag-node:hover rect {
+      stroke: var(--accent);
+    }
+
+    .dag-node.is-dimmed {
+      opacity: 0.42;
+    }
+
+    .dag-node.is-selected rect {
+      fill: var(--accent);
+      stroke: var(--accent);
+    }
+
+    .dag-node.is-selected .dag-id,
+    .dag-node.is-selected .dag-label,
+    .dag-node.is-selected .dag-sub {
+      fill: #ffffff;
+    }
+
+    .dag-node.is-upstream rect {
+      fill: var(--upstream-fill);
+      stroke: var(--upstream-stroke);
+      stroke-width: 2;
+    }
+
+    .dag-node.is-downstream rect {
+      fill: var(--downstream-fill);
+      stroke: var(--downstream-stroke);
+      stroke-width: 2;
+    }
+
+    .dag-node.is-done:not(.is-selected) rect {
+      fill: var(--ok-bg);
+      stroke: var(--ok-ink);
+    }
+
+    .dag-id {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      fill: var(--accent);
+    }
+
+    .dag-label {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      fill: var(--ink-primary);
+    }
+
+    .dag-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      fill: var(--ink-muted);
+    }
+
+    .inspector-bar {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .inspector-title {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      margin: 0 0 0.35rem;
+    }
+
+    .inspector-desc {
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      margin: 0 0 0.65rem;
+    }
+
+    .rel-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+      margin-top: 0.35rem;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    .chip-up {
+      background: var(--upstream-fill);
+      border-color: var(--upstream-stroke);
+      color: var(--upstream-stroke);
+    }
+
+    .chip-down {
+      background: var(--downstream-fill);
+      border-color: var(--downstream-stroke);
+      color: var(--downstream-stroke);
+    }
+
+    .cmd-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink-primary);
+    }
+
+    .data-table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0 1.75rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-surface);
+    }
+
+    table.roi-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    .roi-table th,
+    .roi-table td {
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .roi-table th {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-weight: 700;
+      font-size: 0.8125rem;
+    }
+
+    .roi-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .workflow-list {
+      list-style: none;
+      padding: 0.25rem 0.5rem;
+      margin: 1rem 0 1.75rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-surface);
+    }
+
+    .workflow-step {
+      padding: 0.95rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    .workflow-step:last-child {
+      border-bottom: none;
+    }
+
+    .workflow-label {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.875rem;
+    }
+
+    .module-section {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem 1.5rem;
+      margin: 1.25rem 0;
+    }
+
+    .module-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.9rem;
+    }
+
+    .module-heading {
+      margin: 0;
+      font-size: 1.1875rem;
+      color: var(--ink-primary);
+    }
+
+    .module-paths {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.15rem;
+      margin-bottom: 1rem;
+    }
+
+    .detail-label {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      margin: 0 0 0.25rem;
+    }
+
+    .detail-copy {
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    .gate-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.9rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .gate-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .gate-check input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    details.grill-box {
+      margin-top: 0.85rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+    }
+
+    details.grill-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    details.grill-box p {
+      margin: 0.5rem 0 0;
+      color: var(--ink-secondary);
+    }
+
+    @media (max-width: 980px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .main-content {
+        padding: 1.5rem 1.15rem 3rem;
+      }
+      .inspector-bar,
+      .module-grid,
+      .workflow-step {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workshop navigation and progress">
+      <div>
+        <p class="sidebar-title">Rust 2024 &amp; SE Lab</p>
+        <p class="sidebar-meta">12 modules · Cold-Turkey Core + Agentic Python-to-Rust Rewrite</p>
+      </div>
+
+      <div class="progress-panel">
+        <div class="progress-header">
+          <span>5-Gate Progress</span>
+          <span id="overall-count">0 / 60 gates</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" id="overall-bar-wrap">
+          <div class="progress-fill" id="overall-bar"></div>
+        </div>
+      </div>
+
+      <nav aria-label="Sections">
+        <p class="nav-heading">Overview</p>
+        <ul class="nav-list">
+          <li><a class="nav-link" href="#learning-graph">Learning Graph</a></li>
+          <li><a class="nav-link" href="#roi-matrix">80/20 Human-vs-AI ROI</a></li>
+          <li><a class="nav-link" href="#rewrite-loop">Agentic Rewrite Loop</a></li>
+        </ul>
+      </nav>
+
+      <nav aria-label="Modules R01 to R12">
+        <p class="nav-heading">Modules (taskledger Spine)</p>
+        <ul class="nav-list" id="sidebar-module-links"></ul>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <header class="doc-header">
+        <h1>Rust 2024 &amp; Software Engineering Fundamentals in the AI Era</h1>
+        <p class="lead">
+          When coding agents generate syntax and crate boilerplate on demand, your leverage shifts to encoding illegal states in types, catching borrow-checker escapes (<code>.clone()</code>, <code>Arc&lt;Mutex&gt;</code>, <code>.unwrap()</code>, cancel-unsafe <code>select!</code>), and proving rewrite equivalence with cross-language Differential Oracles.
+        </p>
+        <div class="spec-strip">
+          <span><strong>Toolchain:</strong> Rust 1.100.1+ (Edition 2024)</span>
+          <span><strong>Spine:</strong> Python 3.14 → Rust <code>taskledger</code> port</span>
+          <span><strong>Verification:</strong> 5-Stage Cargo Gate + 48 Seeded Mutants</span>
+          <span><strong>Solutions:</strong> <code>solutions/r01..r12/SOLUTION.md</code></span>
+        </div>
+      </header>
+
+      <section id="learning-graph">
+        <h2>Interactive Dependency Learning Graph</h2>
+        <p>
+          Select any module node below to trace its upstream prerequisites, downstream unlocks, evaluation command, and Socratic grilling focus. Progress persists locally in this browser.
+        </p>
+
+        <div class="graph-workspace">
+          <div class="graph-toolbar">
+            <div class="graph-legend">
+              <span class="legend-item"><span class="legend-swatch swatch-selected"></span>Selected Module</span>
+              <span class="legend-item"><span class="legend-swatch swatch-upstream"></span>Upstream Prerequisites</span>
+              <span class="legend-item"><span class="legend-swatch swatch-downstream"></span>Downstream Unlocks</span>
+              <span class="legend-item"><span class="legend-swatch swatch-done"></span>5/5 Gates Complete</span>
+            </div>
+            <div>
+              <button type="button" class="btn" id="reset-graph-btn">Show Full Graph</button>
+              <button type="button" class="btn" id="reset-progress-btn">Reset Checkboxes</button>
+            </div>
+          </div>
+
+          <div class="graph-svg-wrap">
+            <svg class="learning-dag" viewBox="0 0 920 430" role="img" aria-label="12-module Rust and Software Engineering prerequisite graph">
+              <defs>
+                <marker id="arrow-neutral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9cb0c5"></path>
+                </marker>
+                <marker id="arrow-up" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1d4e78"></path>
+                </marker>
+                <marker id="arrow-down" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#185c37"></path>
+                </marker>
+              </defs>
+
+              <rect class="dag-layer-band" x="12" y="12" width="896" height="112"></rect>
+              <text class="dag-layer-title" x="26" y="32">Layer 1 · Ownership, Memory Layout &amp; Type Mental Models (Write Cold)</text>
+
+              <rect class="dag-layer-band" x="12" y="152" width="896" height="112"></rect>
+              <text class="dag-layer-title" x="26" y="172">Layer 2 · Traits, Lifetimes, Deep Modules &amp; Differential Rewrite Harnesses</text>
+
+              <rect class="dag-layer-band" x="12" y="292" width="896" height="124"></rect>
+              <text class="dag-layer-title" x="26" y="312">Layer 3 · Async Cancel Safety, ACID WAL, Strangler FFI, Trust Gates &amp; Capstone</text>
+
+              <g id="dag-edges"></g>
+              <g id="dag-nodes"></g>
+            </svg>
+          </div>
+
+          <div class="inspector-bar" id="node-inspector" aria-live="polite">
+            <div>
+              <p class="inspector-title" id="insp-title">R01 · Ownership, Borrowing, Slices &amp; Cow</p>
+              <p class="inspector-desc" id="insp-desc"></p>
+              <div class="rel-row" id="insp-prereqs"></div>
+              <div class="rel-row" id="insp-unlocks"></div>
+            </div>
+            <div>
+              <div class="cmd-box">
+                <span id="insp-cmd">.\go.ps1 -Module r01</span>
+                <button type="button" class="btn" id="copy-cmd-btn">Copy Command</button>
+              </div>
+              <p style="font-size:0.8125rem; margin:0.6rem 0 0;">
+                <a id="insp-jump" href="#mod-r01">Jump to module brief, 5-gate checklist &amp; grilling sample</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="roi-matrix">
+        <h2>80/20 Human-vs-AI Time-ROI Matrix</h2>
+        <p>
+          Invest 80% of study time in invariants you must hold in your own head so <code>rustc</code> works with you instead of against you, and 20% in constraining coding agents via traits, strict Clippy flags, and differential test harnesses.
+        </p>
+
+        <div class="data-table-wrap">
+          <table class="roi-table">
+            <thead>
+              <tr>
+                <th>Module</th>
+                <th>Cold vs Agentic</th>
+                <th>Classic AI Failure Mode in Rust</th>
+                <th>Delegate or Look Up</th>
+              </tr>
+            </thead>
+            <tbody id="roi-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="rewrite-loop">
+        <h2>5-Step Agentic Software Rewrite Loop</h2>
+        <p>
+          Every module pairs a <strong>Cold-Turkey Core (`drill_a_core.rs`)</strong> with an <strong>Agentic Python-to-Rust Rewrite (`drill_b_ai_rewrite.rs`)</strong> verified against <code>oracle/taskledger_ref.py</code>:
+        </p>
+        <ol class="workflow-list">
+          <li class="workflow-step">
+            <span class="workflow-label">Step 1 · Differential Oracle</span>
+            <span>Capture canonical and adversarial fixtures from the legacy Python/C system (<code>oracle/golden_vectors.json</code> + live subprocess parity) before writing Rust implementation code.</span>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-label">Step 2 · Cold Type Rails</span>
+            <span>Design sum types (<code>enum</code>), validated private newtypes, and slice-borrowing trait signatures with AI turned off so illegal states cannot compile.</span>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-label">Step 3 · Compiler Anti-Cheat</span>
+            <span>Enforce <code>#![forbid(unsafe_code)]</code> and <code>cargo clippy --lib -- -D warnings -D clippy::unwrap_used -D clippy::redundant_clone</code> so agents cannot cheat borrow errors.</span>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-label">Step 4 · Strangler Seam</span>
+            <span>Extract one bounded seam at a time (JSONL CLI batch, C-ABI <code>extern "C"</code> with <code>catch_unwind</code>, or SQLite WAL store) rather than rewriting the world at once.</span>
+          </li>
+          <li class="workflow-step">
+            <span class="workflow-label">Step 5 · Self-Grill &amp; Audit</span>
+            <span>Kill 4/4 seeded mutants in Gate 4, verify runtime/allocation ceilings in Gate 5, and answer all 5 Socratic Grilling questions in <code>solutions/&lt;module&gt;/SOLUTION.md</code>.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section id="modules-reference">
+        <h2>Module Briefs, 5-Gate Trackers &amp; Grilling Samples</h2>
+        <p>
+          Run <code>.\go.ps1 -Check</code> to verify the full workspace, or <code>.\go.ps1 -Module rXX</code> as you complete each crate. Full step-by-step rationale lives in <code>solutions/rXX_&lt;slug&gt;/SOLUTION.md</code>.
+        </p>
+        <div id="modules-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const MODULES = [
+      {
+        id: "r01", slug: "r01_ownership_borrowing", short: "Ownership & Cow", sub: "&str · Cow · FNV-1a",
+        layer: 1, x: 75, y: 46, split: "85% Cold / 15% Agentic",
+        title: "R01 · Ownership, Borrowing, Slices & Cow<'a, str>",
+        desc: "Zero-copy slice borrowing, conditional allocation with Cow<'a, str>, and canonical FNV-1a TaskSpec fingerprinting.",
+        aiTrap: "Silencing E0382/E0502 with needless .clone() calls, .unwrap() on malformed inputs, and hashing unsorted JSON keys.",
+        delegate: "Format-string padding trivia and serde boilerplate attributes.",
+        drillA: "Implement normalize_slug -> Result<Cow<'a, str>, SpecError>, fnv1a_64_hex, and immutable TaskSpec.",
+        drillB: "Audit & refactor canonicalize_spec_json to match Python oracle/taskledger_ref.py within a strict .clone() ceiling.",
+        grillQ: "Why does normalize_slug return Cow<'a, str> instead of &str or String, and when does Cow::Borrowed avoid a heap allocation?",
+        grillA: "Trimming whitespace (&str::trim) only narrows fat-pointer bounds (ptr + len) on the caller's UTF-8 buffer—zero heap allocation. Allocating a new String is only required when uppercase ASCII bytes must be rewritten to lowercase, so Cow::Borrowed handles already-normalized inputs in O(1) heap space."
+      },
+      {
+        id: "r02", slug: "r02_adts_typestate", short: "ADTs & Typestate", sub: "enums · newtypes · !",
+        layer: 1, x: 365, y: 46, split: "90% Cold / 10% Agentic",
+        title: "R02 · Algebraic Data Types, Typestate & Rust 1.100 ! Never",
+        desc: "Move-based Typestate state machines, private NonZeroU32 newtypes, and Rust 1.100's stabilized ! never type.",
+        aiTrap: "Representing mutually exclusive states with Option fields + booleans, and off-by-one retry exhaustion (<= vs <).",
+        delegate: "Repetitive Display string messages once enum transitions are sealed.",
+        drillA: "Encode Task<Pending> -> Task<Claimed> -> Task<Succeeded | RetryScheduled | DeadLettered> + unwrap_infallible(Result<T, !>).",
+        drillB: "Port event-sourced transition_ledger from Python with exhaustive pattern matching and terminal-state locks.",
+        grillQ: "Why must Typestate transition methods take `self` by value rather than `&mut self`?",
+        grillA: "Consuming `self: Task<Pending>` by value moves ownership out of the caller's binding so `rustc` statically forbids calling Pending methods again or holding a stale reference after transitioning to `Task<Claimed>`."
+      },
+      {
+        id: "r03", slug: "r03_collections_iterators", short: "Collections & Iter", sub: "BinaryHeap · BTreeMap",
+        layer: 1, x: 655, y: 46, split: "80% Cold / 20% Agentic",
+        title: "R03 · Collections & Zero-Allocation Iterators",
+        desc: "Deterministic BinaryHeap/BTreeMap scheduling, custom Ord tie-breaking, and lazy zero-allocation Iterator adapters.",
+        aiTrap: "O(n^2) Vec::remove(0) queue drains, intermediate .collect::<Vec<_>>() allocations, and unstable priority tie-breakers.",
+        delegate: "Low-level ring-buffer bit masking already solved by std::collections::VecDeque.",
+        drillA: "Implement FairPriorityQueue with max-priority / min-seq / lexical-id ordering and lazy windowed_throughput iterator.",
+        drillB: "Port tenant-capped schedule_batch for 10,000-item throughput and exact Python differential parity.",
+        grillQ: "How do Rust iterator chains avoid intermediate heap allocations compared to Python list comprehensions?",
+        grillA: "Each adapter (.map, .filter, custom Iterator) constructs a stack-allocated state struct; LLVM monomorphizes and inlines `.next()` into a single loop with zero temporary Vec allocations."
+      },
+      {
+        id: "r04", slug: "r04_traits_errors", short: "Traits & Errors", sub: "impl/dyn · thiserror",
+        layer: 2, x: 35, y: 186, split: "80% Cold / 20% Agentic",
+        title: "R04 · Traits (impl vs dyn), Coherence & thiserror",
+        desc: "Object-safe trait boundaries, static vs dynamic dispatch, orphan rules, saturating backoff math, and typed error enums.",
+        aiTrap: "Unchecked `1 << (attempt - 1)` shift panics on attempt=0 or attempt>=64, and collapsing recoverable library errors into String.",
+        delegate: "Boilerplate #[error(...)] formatting text once variants are chosen.",
+        drillA: "Design object-safe BackoffPolicy + ExponentialBackoff using checked/saturating arithmetic and DispatchError.",
+        drillB: "Remediate classify_dispatch middleware & retry classifier against integer overflow and unknown-code swallowing.",
+        grillQ: "What makes a trait dyn-compatible (object-safe), and when do you choose `&dyn Policy` over `impl Policy`?",
+        grillA: "Methods on `dyn Trait` cannot have generic type parameters or return bare `Self` without `where Self: Sized` because dispatch uses a single fixed-layout vtable pointer; use `&dyn` for heterogeneous runtime plugin lists and `impl Trait` for zero-cost monomorphized hot paths."
+      },
+      {
+        id: "r05", slug: "r05_lifetimes_raii", short: "Lifetimes & RAII", sub: "'a · DropGuard",
+        layer: 2, x: 260, y: 186, split: "85% Cold / 15% Agentic",
+        title: "R05 · Explicit Lifetimes 'a, Zero-Copy & Rust 1.100 DropGuard",
+        desc: "Zero-copy LogFrame<'a> slicing and deterministic all-or-nothing resource rollback on ? or panic via std::mem::DropGuard.",
+        aiTrap: "Cloning log lines to dodge 'a lifetime bounds, leaking acquired slots on mid-batch error, and AB-BA lock deadlocks.",
+        delegate: "Obscure HRTB syntax outside parser/callback boundaries.",
+        drillA: "Parse borrowed LogFrame<'a> slices and build SlotPool batch reservation rolled back cleanly via std::mem::DropGuard.",
+        drillB: "Fix StagedWorkspaceTransaction to acquire locks in canonical sorted order and roll back partial acquisitions.",
+        grillQ: "Why is Rust's RAII `Drop` / `DropGuard` stronger than manual cleanup before `return Err(...)`?",
+        grillA: "The compiler inserts drop glue along every control-flow exit path—including early `?` propagation and stack-unwinding panics—making forgotten cleanup paths structurally impossible unless `mem::forget` or `DropGuard::into_inner` explicitly disarms it."
+      },
+      {
+        id: "r06", slug: "r06_modular_architecture", short: "Deep Modules", sub: "functional core / shell",
+        layer: 2, x: 485, y: 186, split: "85% Cold / 15% Agentic",
+        title: "R06 · Modular Architecture: Deep Modules & Functional Core",
+        desc: "Pure value-returning LedgerCore isolated from clocks, locks, and I/O, wrapped by a thin generic Imperative Shell.",
+        aiTrap: "Tangling SystemTime::now(), Arc<Mutex<HashMap>>, and I/O inside domain rules so deterministic testing is impossible.",
+        delegate: "Thin adapter struct boilerplate once Clock and Store traits are locked.",
+        drillA: "Implement pure LedgerCore returning Vec<LedgerEffect> values with zero clock/lock/filesystem imports.",
+        drillB: "Decouple a monolithic runner into Clock + Store traits with exact classify_dispatch parity.",
+        grillQ: "Why does replacing `Arc<Mutex<State>>` inside business logic with `&mut State -> Vec<Effect>` simplify both concurrency and testing?",
+        grillA: "Pure `&mut State` transitions execute in nanoseconds without lock contention or async `.await` points, can be tested deterministically with synthetic timestamps, and confine synchronization to one outer shell boundary."
+      },
+      {
+        id: "r07", slug: "r07_differential_testing", short: "Diff & proptest", sub: "shrinking · Py oracle",
+        layer: 2, x: 705, y: 186, split: "75% Cold / 25% Agentic",
+        title: "R07 · proptest Shrinking & Differential Rewrite Harness",
+        desc: "Property-based shrinking, UTF-8 safe binary framing codecs, and live Python-vs-Rust differential verification.",
+        aiTrap: "Confusing `.chars().count()` with `.len()` UTF-8 byte length on emojis/CJK, and testing rewrites only on ASCII happy paths.",
+        delegate: "JSON test-runner plumbing once property generators are specified.",
+        drillA: "Build reconcile_snapshots drift detector and truncated-safe encode_compact_frame / decode_compact_frame.",
+        drillB: "Drive canonicalize_spec + schedule_batch to 100% parity with live Python oracle/taskledger_ref.py across proptest inputs.",
+        grillQ: "Why did `.chars().count()` corrupt binary frame decoding on multi-byte UTF-8 strings?",
+        grillA: "Rust `&str` stores UTF-8 bytes where `'🦀'.len() == 4` bytes while `.chars().count() == 1` scalar value; writing scalar count into a byte-length header truncates multi-byte payloads and splits UTF-8 codepoint boundaries."
+      },
+      {
+        id: "r08", slug: "r08_async_tokio", short: "Async & select!", sub: "JoinSet · cancel-safe",
+        layer: 3, x: 22, y: 332, split: "90% Cold / 10% Agentic",
+        title: "R08 · Async Rust (tokio), select! Cancel Safety & Backpressure",
+        desc: "Bounded JoinSet + Semaphore supervision and zero-message-loss cancellation safety inside tokio::select! loops.",
+        aiTrap: "Calling a multi-await `recv_and_send` future inside `tokio::select!`, silently dropping received items when another branch wins.",
+        delegate: "Low-level OS poller configuration.",
+        drillA: "Implement run_bounded_jobs with Semaphore concurrency caps, per-job timeouts, and deterministic ordered collection.",
+        drillB: "Fix pump_with_heartbeat so backpressured mpsc channels lose 0 messages across 50+ heartbeat preemption cycles.",
+        grillQ: "What happens at runtime when another arm of `tokio::select!` completes while `tx.send(item).await` is suspended?",
+        grillA: "The losing branch's Future state machine is immediately dropped in place, running `Drop` on all locals captured inside that Future—including `item`! Pre-reserving a `Permit` (`tx.reserve().await`) before `rx.recv()` makes the arm cancellation-safe."
+      },
+      {
+        id: "r09", slug: "r09_durable_sqlite", short: "SQLite & Fencing", sub: "WAL Immediate · replay",
+        layer: 3, x: 202, y: 332, split: "85% Cold / 15% Agentic",
+        title: "R09 · Durable SQLite WAL, Fencing Tokens & Idempotency",
+        desc: "rusqlite WAL Immediate write transactions, monotonic fencing tokens against zombie workers, and idempotent replay.",
+        aiTrap: "Default DEFERRED SQLite transactions causing check-then-insert races under multi-thread contention, plus double-counting retries.",
+        delegate: "Verbose SQL column lists once constraints and transaction mode are set.",
+        drillA: "Build DurableLedger with TransactionBehavior::Immediate enforcing Applied, DuplicateIgnored, StaleFenceRejected, and Conflict.",
+        drillB: "Port replay_wal surviving 4-thread concurrent WAL contention and matching Python oracle credit totals.",
+        grillQ: "Why does `conn.transaction()` (DEFERRED) fail under write contention where `TransactionBehavior::Immediate` succeeds?",
+        grillA: "A DEFERRED transaction starts as a shared reader on `SELECT` and fails mid-transaction with `SQLITE_BUSY` without waiting for `busy_timeout` when upgrading to a write lock if another writer committed; `BEGIN IMMEDIATE` acquires the reserved write lock upfront, honoring `busy_timeout` cleanly."
+      },
+      {
+        id: "r10", slug: "r10_ffi_strangler_unsafe", short: "FFI & unsafe", sub: "repr(C) · catch_unwind",
+        layer: 3, x: 382, y: 332, split: "90% Cold / 10% Agentic",
+        title: "R10 · Strangler-Fig C-ABI / FFI Seam & unsafe Auditing",
+        desc: "Sound #[repr(C)] strangler boundaries, pointer precondition checks, Box::into_raw handles, catch_unwind, and // SAFETY: proofs.",
+        aiTrap: "Calling `slice::from_raw_parts(null, 0)` (instant UB!), allowing panics to unwind across `extern \"C\"`, and leaking/double-freeing handles.",
+        delegate: "Mechanical C header declarations once ABI structs and ownership transfer rules are proven.",
+        drillA: "Implement sound taskledger_ffi_fingerprint handling null pointers, zero-length slices, invalid UTF-8, and panic containment.",
+        drillB: "Audit & harden OpaqueLedgerHandle FFI lifecycle + RAII SafeLedgerClient Drop wrapper.",
+        grillQ: "Why is `std::slice::from_raw_parts(std::ptr::null(), 0)` Undefined Behavior in Rust even when length is 0?",
+        grillA: "Rust slice references `&[T]` carry the `NonNull<T>` niche invariant (used by the compiler so `Option<&[T]>` has the same size as `&[T]`); constructing a slice from a null or unaligned pointer violates language validity invariants immediately regardless of length."
+      },
+      {
+        id: "r11", slug: "r11_security_boundaries", short: "Trust Boundaries", sub: "canonical path · JSON",
+        layer: 3, x: 562, y: 332, split: "85% Cold / 15% Agentic",
+        title: "R11 · Security & Trust Gates: Path Confinement, argv & JSON",
+        desc: "Filesystem-canonicalized workspace confinement, shell-free Command argv allowlists, and pre-parse JSON byte/depth caps.",
+        aiTrap: "Checking confinement with `str::starts_with` (bypassed by `/tmp/work_evil`) and parsing giant JSON payloads before checking size.",
+        delegate: "Static allowlist config tables once structural validators are tested.",
+        drillA: "Implement resolve_confined_file (canonicalized Path::starts_with) and shell-free build_tool_invocation.",
+        drillB: "Port sanitize_request enforcing byte limits and JSON depth <= 8 prior to untrusted payload acceptance.",
+        grillQ: "How does `/workspace_evil/secret.txt` bypass string-prefix confinement on `/workspace`, and why does `Path::starts_with` prevent it?",
+        grillA: "`\"/workspace_evil/secret.txt\".starts_with(\"/workspace\")` is true character-by-character, whereas `Path::starts_with` compares whole path components after `fs::canonicalize` resolves symlinks and `..` segments."
+      },
+      {
+        id: "r12", slug: "r12_profiling_rewrite_capstone", short: "Tracing & CLI", sub: "SpanRecorder · capstone",
+        layer: 3, x: 742, y: 332, split: "70% Cold / 30% Agentic",
+        title: "R12 · Structured tracing, Streaming Budgets & CLI Rewrite Capstone",
+        desc: "Thread-isolated tracing SpanRecorder Layer, single-buffer BufRead JSONL streaming, and end-to-end taskledger CLI port.",
+        aiTrap: "Slurping multi-GB JSONL streams via `.lines().collect::<Vec<_>>()` and scheduling duplicate idempotent replays.",
+        delegate: "CLI help banners once streaming and differential invariants pass.",
+        drillA: "Implement custom tracing_subscriber Layer (SpanRecorder) + buffer-reusing stream_audit_summary.",
+        drillB: "Complete the end-to-end audit_ledger_cli rewrite combining R01 fingerprinting, R09 fencing/idempotency, and R03 fair scheduling.",
+        grillQ: "Why does `reader.read_line(&mut buf)` + `buf.clear()` outperform `reader.lines()` on a 1,000,000-line JSONL stream?",
+        grillA: "`BufRead::lines()` allocates and drops 1,000,000 separate heap `String`s (one per line), whereas reusing one `String` buffer with `buf.clear()` retains heap capacity across iterations, reducing line-buffer allocations from O(N) to O(1)."
+      }
+    ];
+
+    const EDGES = [
+      ["r01", "r02"], ["r01", "r03"], ["r01", "r05"],
+      ["r02", "r04"], ["r02", "r07"], ["r02", "r11"],
+      ["r03", "r06"], ["r03", "r12"],
+      ["r04", "r06"], ["r04", "r08"],
+      ["r05", "r08"], ["r05", "r09"], ["r05", "r10"],
+      ["r06", "r07"], ["r06", "r09"],
+      ["r07", "r10"], ["r07", "r12"],
+      ["r08", "r09"], ["r08", "r12"],
+      ["r09", "r12"], ["r10", "r12"], ["r11", "r12"]
+    ];
+
+    const GATE_NAMES = [
+      "G1 Clippy & Anti-Cheat",
+      "G2 Type Contracts",
+      "G3 Frozen & Diff Oracle",
+      "G4 4/4 Mutant Kills",
+      "G5 Runtime & Budget"
+    ];
+
+    const STORAGE_KEY = "rust_se_fundamentals_lab_gates_v1";
+    let gateState = {};
+    try {
+      gateState = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+    } catch (_) {
+      gateState = {};
+    }
+
+    let selectedId = "r01";
+    const NODE_W = 156;
+    const NODE_H = 64;
+    const byId = Object.fromEntries(MODULES.map(m => [m.id, m]));
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(gateState));
+      } catch (_) {}
+    }
+
+    function moduleGateCount(id) {
+      const arr = gateState[id] || [false, false, false, false, false];
+      return arr.filter(Boolean).length;
+    }
+
+    function getAncestors(id, acc = new Set()) {
+      for (const [u, v] of EDGES) {
+        if (v === id && !acc.has(u)) {
+          acc.add(u);
+          getAncestors(u, acc);
+        }
+      }
+      return acc;
+    }
+
+    function getDescendants(id, acc = new Set()) {
+      for (const [u, v] of EDGES) {
+        if (u === id && !acc.has(v)) {
+          acc.add(v);
+          getDescendants(v, acc);
+        }
+      }
+      return acc;
+    }
+
+    function buildGraph() {
+      const edgesG = document.getElementById("dag-edges");
+      const nodesG = document.getElementById("dag-nodes");
+      edgesG.innerHTML = "";
+      nodesG.innerHTML = "";
+
+      for (const [u, v] of EDGES) {
+        const mu = byId[u];
+        const mv = byId[v];
+        const x1 = mu.x + NODE_W / 2;
+        const y1 = mu.y + NODE_H;
+        const x2 = mv.x + NODE_W / 2;
+        const y2 = mv.y;
+        const midY = (y1 + y2) / 2;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2 - 2}`);
+        path.setAttribute("class", "dag-edge");
+        path.dataset.from = u;
+        path.dataset.to = v;
+        path.setAttribute("marker-end", "url(#arrow-neutral)");
+        edgesG.appendChild(path);
+      }
+
+      for (const m of MODULES) {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "dag-node");
+        g.setAttribute("tabindex", "0");
+        g.setAttribute("role", "button");
+        g.setAttribute("aria-label", m.title);
+        g.dataset.id = m.id;
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", m.x);
+        rect.setAttribute("y", m.y);
+        rect.setAttribute("width", NODE_W);
+        rect.setAttribute("height", NODE_H);
+
+        const tId = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tId.setAttribute("x", m.x + 11);
+        tId.setAttribute("y", m.y + 19);
+        tId.setAttribute("class", "dag-id");
+        tId.textContent = m.id.toUpperCase();
+
+        const tLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tLabel.setAttribute("x", m.x + 11);
+        tLabel.setAttribute("y", m.y + 38);
+        tLabel.setAttribute("class", "dag-label");
+        tLabel.textContent = m.short;
+
+        const tSub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tSub.setAttribute("x", m.x + 11);
+        tSub.setAttribute("y", m.y + 54);
+        tSub.setAttribute("class", "dag-sub");
+        tSub.textContent = m.sub;
+
+        g.append(rect, tId, tLabel, tSub);
+        g.addEventListener("click", () => selectNode(m.id));
+        g.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            selectNode(m.id);
+          }
+        });
+        nodesG.appendChild(g);
+      }
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildTablesAndModules() {
+      const roiBody = document.getElementById("roi-tbody");
+      const modContainer = document.getElementById("modules-container");
+      const navList = document.getElementById("sidebar-module-links");
+
+      roiBody.innerHTML = "";
+      modContainer.innerHTML = "";
+      navList.innerHTML = "";
+
+      for (const m of MODULES) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${esc(m.id.toUpperCase())}</strong> · ${esc(m.short)}</td>
+          <td><code>${esc(m.split)}</code></td>
+          <td>${esc(m.aiTrap)}</td>
+          <td>${esc(m.delegate)}</td>
+        `;
+        roiBody.appendChild(tr);
+
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <a class="nav-link" href="#mod-${esc(m.id)}" data-nav="${esc(m.id)}">
+            <span>${esc(m.id.toUpperCase())} · ${esc(m.short)}</span>
+            <span class="nav-pill" id="pill-${esc(m.id)}">0/5</span>
+          </a>
+        `;
+        navList.appendChild(li);
+
+        const sec = document.createElement("article");
+        sec.className = "module-section";
+        sec.id = `mod-${m.id}`;
+
+        const checksHtml = GATE_NAMES.map((gName, idx) => `
+          <label class="gate-check">
+            <input type="checkbox" data-mod="${esc(m.id)}" data-gate="${idx}">
+            <span>${esc(gName)}</span>
+          </label>
+        `).join("");
+
+        sec.innerHTML = `
+          <div class="module-top">
+            <h3 class="module-heading">${esc(m.title)}</h3>
+            <span class="module-paths">crates/${esc(m.slug)} · solutions/${esc(m.slug)}/SOLUTION.md</span>
+          </div>
+          <div class="module-grid">
+            <div>
+              <p class="detail-label">Drill A · Cold-Turkey Rust Core (AI OFF)</p>
+              <p class="detail-copy">${esc(m.drillA)}</p>
+            </div>
+            <div>
+              <p class="detail-label">Drill B · Agentic Rewrite &amp; Audit (AI ON)</p>
+              <p class="detail-copy">${esc(m.drillB)}</p>
+            </div>
+          </div>
+          <div class="gate-bar">${checksHtml}</div>
+          <details class="grill-box">
+            <summary>Sample Socratic Grilling Check (1 of 5 from SOLUTION.md): ${esc(m.grillQ)}</summary>
+            <p>${esc(m.grillA)}</p>
+          </details>
+        `;
+        modContainer.appendChild(sec);
+      }
+
+      document.querySelectorAll("input[data-mod]").forEach(cb => {
+        cb.addEventListener("change", (ev) => {
+          const id = ev.target.dataset.mod;
+          const g = Number(ev.target.dataset.gate);
+          if (!gateState[id]) gateState[id] = [false, false, false, false, false];
+          gateState[id][g] = ev.target.checked;
+          saveState();
+          refreshProgressUI();
+        });
+      });
+    }
+
+    function selectNode(id) {
+      selectedId = id;
+      const upstream = id ? getAncestors(id) : new Set();
+      const downstream = id ? getDescendants(id) : new Set();
+
+      document.querySelectorAll(".dag-node").forEach(node => {
+        const nid = node.dataset.id;
+        node.classList.remove("is-selected", "is-upstream", "is-downstream", "is-dimmed");
+        if (!id) return;
+        if (nid === id) node.classList.add("is-selected");
+        else if (upstream.has(nid)) node.classList.add("is-upstream");
+        else if (downstream.has(nid)) node.classList.add("is-downstream");
+        else node.classList.add("is-dimmed");
+      });
+
+      document.querySelectorAll(".dag-edge").forEach(edge => {
+        const u = edge.dataset.from;
+        const v = edge.dataset.to;
+        edge.classList.remove("is-upstream", "is-downstream", "is-dimmed");
+        edge.setAttribute("marker-end", "url(#arrow-neutral)");
+        if (!id) return;
+        const inUp = (v === id || upstream.has(v)) && upstream.has(u);
+        const inDown = (u === id || downstream.has(u)) && downstream.has(v);
+        if (inUp) {
+          edge.classList.add("is-upstream");
+          edge.setAttribute("marker-end", "url(#arrow-up)");
+        } else if (inDown) {
+          edge.classList.add("is-downstream");
+          edge.setAttribute("marker-end", "url(#arrow-down)");
+        } else {
+          edge.classList.add("is-dimmed");
+        }
+      });
+
+      const active = byId[id || "r01"];
+      document.getElementById("insp-title").textContent = active.title;
+      document.getElementById("insp-desc").textContent = active.desc;
+      document.getElementById("insp-cmd").textContent = `.\\go.ps1 -Module ${active.id}`;
+      document.getElementById("insp-jump").setAttribute("href", `#mod-${active.id}`);
+
+      const preEl = document.getElementById("insp-prereqs");
+      const unlEl = document.getElementById("insp-unlocks");
+      const upList = [...getAncestors(active.id)];
+      const downList = [...getDescendants(active.id)];
+      preEl.innerHTML = `<span>Prerequisites:</span>` + (upList.length
+        ? upList.map(x => `<span class="chip chip-up">${x.toUpperCase()}</span>`).join("")
+        : `<span class="chip">None (entry node)</span>`);
+      unlEl.innerHTML = `<span>Unlocks:</span>` + (downList.length
+        ? downList.map(x => `<span class="chip chip-down">${x.toUpperCase()}</span>`).join("")
+        : `<span class="chip">Capstone endpoint</span>`);
+    }
+
+    function refreshProgressUI() {
+      let total = 0;
+      for (const m of MODULES) {
+        const arr = gateState[m.id] || [false, false, false, false, false];
+        const done = arr.filter(Boolean).length;
+        total += done;
+
+        const pill = document.getElementById(`pill-${m.id}`);
+        if (pill) {
+          pill.textContent = `${done}/5`;
+          pill.classList.toggle("is-complete", done === 5);
+        }
+
+        const dagNode = document.querySelector(`.dag-node[data-id="${m.id}"]`);
+        if (dagNode) {
+          dagNode.classList.toggle("is-done", done === 5);
+        }
+
+        arr.forEach((checked, idx) => {
+          const cb = document.querySelector(`input[data-mod="${m.id}"][data-gate="${idx}"]`);
+          if (cb) cb.checked = Boolean(checked);
+        });
+      }
+
+      document.getElementById("overall-count").textContent = `${total} / 60 gates`;
+      document.getElementById("overall-bar").style.transform = `scaleX(${total / 60})`;
+      document.getElementById("overall-bar-wrap").setAttribute("aria-valuenow", String(total));
+    }
+
+    document.getElementById("reset-graph-btn").addEventListener("click", () => selectNode(null));
+    document.getElementById("reset-progress-btn").addEventListener("click", () => {
+      gateState = {};
+      saveState();
+      refreshProgressUI();
+    });
+    document.getElementById("copy-cmd-btn").addEventListener("click", async (ev) => {
+      const cmd = document.getElementById("insp-cmd").textContent;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        ev.target.textContent = "Copied";
+        setTimeout(() => { ev.target.textContent = "Copy Command"; }, 1400);
+      } catch (_) {}
+    });
+
+    buildGraph();
+    buildTablesAndModules();
+    refreshProgressUI();
+    selectNode("r01");
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "folders": [
+    {
+      "name": "Rust SE Fundamentals Lab",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "rust-analyzer.check.command": "clippy",
+    "rust-analyzer.cargo.targetDir": true,
+    "search.exclude": {
+      "**/solutions/**": true,
+      "**/target/**": true,
+      "**/.eval_stage/**": true
+    },
+    "files.watcherExclude": {
+      "**/target/**": true,
+      "**/.eval_stage/**": true
+    }
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Evaluate R01 (Gates 1-5)",
+        "type": "shell",
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/go.ps1",
+          "-Module",
+          "r01"
+        ],
+        "group": {
+          "kind": "test",
+          "isDefault": true
+        },
+        "presentation": {
+          "reveal": "always",
+          "panel": "shared"
+        }
+      },
+      {
+        "label": "Check Full Lab & All 12 Reference Solutions",
+        "type": "shell",
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/go.ps1",
+          "-Check"
+        ],
+        "group": "test"
+      }
+    ]
+  }
+}

@@ -1,0 +1,405 @@
+{
+  "operations": {
+    "audit_ledger_cli": [
+      {
+        "expected": {
+          "applied": 3,
+          "deferred_order": [
+            "job-a",
+            "job-b"
+          ],
+          "duplicates": 1,
+          "ok": true,
+          "scheduled_order": [
+            "job-c",
+            "job-a"
+          ],
+          "stale_fences": 0,
+          "total_credits": 20
+        },
+        "input": {
+          "commands": [
+            {
+              "credits": 10,
+              "fencing_token": 1,
+              "idempotency_key": "ik-1",
+              "payload": {
+                "a": 1,
+                "b": 2
+              },
+              "priority": 5,
+              "tags": [
+                "gpu",
+                "gpu"
+              ],
+              "task_id": "job-a",
+              "tenant": "t-one",
+              "tool_name": "embed"
+            },
+            {
+              "credits": 10,
+              "fencing_token": 1,
+              "idempotency_key": "ik-1",
+              "payload": {
+                "a": 1,
+                "b": 2
+              },
+              "priority": 5,
+              "tags": [
+                "gpu"
+              ],
+              "task_id": "job-a",
+              "tenant": "t-one",
+              "tool_name": "embed"
+            },
+            {
+              "credits": 4,
+              "fencing_token": 2,
+              "idempotency_key": "ik-2",
+              "payload": {},
+              "priority": 3,
+              "tags": [],
+              "task_id": "job-b",
+              "tenant": "t-one",
+              "tool_name": "embed"
+            },
+            {
+              "credits": 6,
+              "fencing_token": 1,
+              "idempotency_key": "ik-3",
+              "payload": {
+                "q": "rust"
+              },
+              "priority": 8,
+              "tags": [
+                "fast"
+              ],
+              "task_id": "job-c",
+              "tenant": "t-two",
+              "tool_name": "search"
+            }
+          ],
+          "limit": 5,
+          "max_per_tenant": 1
+        }
+      }
+    ],
+    "canonicalize_spec": [
+      {
+        "expected": {
+          "canonical_json": "{\"payload\":{\"a\":{\"nested_a\":\"ok\",\"nested_b\":true},\"z\":[3,1,2]},\"tags\":[\"alpha\",\"batch\",\"urgent\"],\"task_id\":\"task-001\",\"tenant\":\"acme\",\"tool_name\":\"sql_query\"}",
+          "fingerprint": "73200c4cc01788de",
+          "ok": true,
+          "tags": [
+            "alpha",
+            "batch",
+            "urgent"
+          ],
+          "task_id": "task-001",
+          "tenant": "acme",
+          "tool_name": "sql_query"
+        },
+        "input": {
+          "payload": {
+            "a": {
+              "nested_a": "ok",
+              "nested_b": true
+            },
+            "z": [
+              3,
+              1,
+              2
+            ]
+          },
+          "tags": [
+            "urgent",
+            "batch",
+            "urgent",
+            " alpha "
+          ],
+          "task_id": "  task-001 ",
+          "tenant": "acme",
+          "tool_name": "sql_query"
+        }
+      },
+      {
+        "expected": {
+          "error": "BlankField:task_id",
+          "ok": false
+        },
+        "input": {
+          "payload": {},
+          "tags": [],
+          "task_id": "   ",
+          "tenant": "acme",
+          "tool_name": "sql_query"
+        }
+      }
+    ],
+    "classify_dispatch": [
+      {
+        "expected": {
+          "decisions": [
+            {
+              "action": "Commit",
+              "delay_ms": 0,
+              "task_id": "t1"
+            },
+            {
+              "action": "Retry",
+              "delay_ms": 100,
+              "task_id": "t2"
+            },
+            {
+              "action": "DeadLetter",
+              "delay_ms": 0,
+              "task_id": "t3"
+            },
+            {
+              "action": "DeadLetter",
+              "delay_ms": 0,
+              "task_id": "t4"
+            }
+          ],
+          "ok": true
+        },
+        "input": {
+          "base_backoff_ms": 100,
+          "cap_backoff_ms": 500,
+          "outcomes": [
+            {
+              "attempt": 1,
+              "code": "OK",
+              "max_attempts": 4,
+              "task_id": "t1"
+            },
+            {
+              "attempt": 1,
+              "code": "RATE_LIMIT",
+              "max_attempts": 4,
+              "task_id": "t2"
+            },
+            {
+              "attempt": 4,
+              "code": "TIMEOUT",
+              "max_attempts": 4,
+              "task_id": "t3"
+            },
+            {
+              "attempt": 1,
+              "code": "UNAUTHORIZED",
+              "max_attempts": 4,
+              "task_id": "t4"
+            }
+          ]
+        }
+      }
+    ],
+    "replay_wal": [
+      {
+        "expected": {
+          "high_fence": {
+            "t1": 12
+          },
+          "ok": true,
+          "statuses": [
+            {
+              "idempotency_key": "k1",
+              "outcome": "Applied"
+            },
+            {
+              "idempotency_key": "k1",
+              "outcome": "DuplicateIgnored"
+            },
+            {
+              "idempotency_key": "k2",
+              "outcome": "StaleFenceRejected"
+            },
+            {
+              "idempotency_key": "k3",
+              "outcome": "Applied"
+            }
+          ],
+          "total_credits": 8
+        },
+        "input": {
+          "entries": [
+            {
+              "delta_credits": 5,
+              "fencing_token": 10,
+              "idempotency_key": "k1",
+              "payload_hash": "h1",
+              "task_id": "t1"
+            },
+            {
+              "delta_credits": 5,
+              "fencing_token": 10,
+              "idempotency_key": "k1",
+              "payload_hash": "h1",
+              "task_id": "t1"
+            },
+            {
+              "delta_credits": 7,
+              "fencing_token": 9,
+              "idempotency_key": "k2",
+              "payload_hash": "h2",
+              "task_id": "t1"
+            },
+            {
+              "delta_credits": 3,
+              "fencing_token": 12,
+              "idempotency_key": "k3",
+              "payload_hash": "h3",
+              "task_id": "t1"
+            }
+          ]
+        }
+      }
+    ],
+    "sanitize_request": [
+      {
+        "expected": {
+          "clean_rel_path": "reports/q4.json",
+          "key_count": 2,
+          "ok": true
+        },
+        "input": {
+          "max_bytes": 128,
+          "raw_json": "{\"query\":\"revenue\",\"limit\":10}",
+          "requested_path": "reports\\sub\\..\\q4.json",
+          "workspace_rel_files": [
+            "reports/q4.json",
+            "logs/app.txt"
+          ]
+        }
+      },
+      {
+        "expected": {
+          "error": "PathTraversalEscape",
+          "ok": false
+        },
+        "input": {
+          "max_bytes": 128,
+          "raw_json": "{}",
+          "requested_path": "../../etc/passwd",
+          "workspace_rel_files": [
+            "reports/q4.json"
+          ]
+        }
+      }
+    ],
+    "schedule_batch": [
+      {
+        "expected": {
+          "deferred": [
+            "t3"
+          ],
+          "ok": true,
+          "selected": [
+            "t1",
+            "t2",
+            "t4"
+          ]
+        },
+        "input": {
+          "limit": 3,
+          "max_per_tenant": 2,
+          "tasks": [
+            {
+              "priority": 10,
+              "seq": 1,
+              "task_id": "t1",
+              "tenant": "alpha"
+            },
+            {
+              "priority": 10,
+              "seq": 2,
+              "task_id": "t2",
+              "tenant": "alpha"
+            },
+            {
+              "priority": 10,
+              "seq": 3,
+              "task_id": "t3",
+              "tenant": "alpha"
+            },
+            {
+              "priority": 5,
+              "seq": 4,
+              "task_id": "t4",
+              "tenant": "beta"
+            }
+          ]
+        }
+      }
+    ],
+    "transition_ledger": [
+      {
+        "expected": {
+          "attempt": 2,
+          "last_error": "net_reset",
+          "ok": true,
+          "output": "rows=42",
+          "state": "Succeeded",
+          "worker": "node-b"
+        },
+        "input": {
+          "events": [
+            {
+              "kind": "claim",
+              "worker": "node-a"
+            },
+            {
+              "kind": "fail",
+              "reason": "net_reset",
+              "retryable": true
+            },
+            {
+              "kind": "claim",
+              "worker": "node-b"
+            },
+            {
+              "kind": "succeed",
+              "output": "rows=42"
+            }
+          ],
+          "max_attempts": 2
+        }
+      },
+      {
+        "expected": {
+          "attempt": 2,
+          "last_error": "net_reset_2",
+          "ok": true,
+          "output": null,
+          "state": "DeadLettered",
+          "worker": null
+        },
+        "input": {
+          "events": [
+            {
+              "kind": "claim",
+              "worker": "node-a"
+            },
+            {
+              "kind": "fail",
+              "reason": "net_reset",
+              "retryable": true
+            },
+            {
+              "kind": "claim",
+              "worker": "node-b"
+            },
+            {
+              "kind": "fail",
+              "reason": "net_reset_2",
+              "retryable": true
+            }
+          ],
+          "max_attempts": 2
+        }
+      }
+    ]
+  },
+  "schema_version": 1
+}
