@@ -71,6 +71,8 @@ def cargo_env(target_dir: Path, extra: dict[str, str] | None = None) -> dict[str
     env["CARGO_TARGET_DIR"] = str(target_dir)
     env["CARGO_TERM_COLOR"] = "never"
     env["TASKLEDGER_ORACLE_DIR"] = str(ORACLE_DIR)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     if extra:
         env.update(extra)
     return env
@@ -431,6 +433,10 @@ def print_report(module: str, use_solutions: bool, results: list[GateResult], ve
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Evaluate Rust & SE Fundamentals Lab modules.")
     parser.add_argument("target", nargs="?", default="all", help="Module id (e.g. r01, r01_ownership_borrowing, or all)")
     parser.add_argument("--use-solutions", action="store_true", help="Overlay reference solutions in isolated stage")

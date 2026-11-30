@@ -519,9 +519,11 @@ def main() -> int:
         return 2
 
     op_fn = OPERATIONS[sys.argv[1]]
-    req = json.loads(sys.stdin.read())
+    req = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     res = op_fn(req)
-    sys.stdout.write(json.dumps(res, sort_keys=True, separators=(",", ":")) + "\n")
+    out_bytes = (json.dumps(res, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+    sys.stdout.buffer.write(out_bytes)
+    sys.stdout.buffer.flush()
     return 0
 
 
